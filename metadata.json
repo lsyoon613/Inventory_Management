@@ -1,0 +1,7 @@
+{
+  "name": "비품 재물조사 관리 템플릿",
+  "description": "비품 등록, 재물조사, 엑셀 입출력 및 QR 실사 관리",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

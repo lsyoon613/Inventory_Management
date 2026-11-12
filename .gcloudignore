@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+.env
+.env.*
+data
+data-local
+backups
+.aistudio
+*.zip
+*.log
