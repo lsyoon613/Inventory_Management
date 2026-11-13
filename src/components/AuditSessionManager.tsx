@@ -7,6 +7,8 @@ import { exportToLegacyExcel } from '../utils/excelUtils';
 
 interface AuditSessionManagerProps {
   isOpen: boolean;
+  isAdmin: boolean;
+  onDeleteSession: (session: AuditSession, confirmName: string) => Promise<void>;
   onClose: () => void;
   sessions: AuditSession[];
   activeSession: AuditSession | null;
@@ -18,6 +20,8 @@ interface AuditSessionManagerProps {
 
 export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
   isOpen,
+  isAdmin,
+  onDeleteSession,
   onClose,
   sessions = [],
   activeSession,
@@ -26,6 +30,9 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
   assets = [],
   allAuditRecords = []
 }) => {
+  const [deleting, setDeleting] = useState<AuditSession | null>(null);
+  const [confirmName, setConfirmName] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [assignmentError, setAssignmentError] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [name, setName] = useState('');
@@ -102,6 +109,21 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <div className="px-6 pt-4 text-sm text-slate-600">
           비품 목록은 모든 회차가 공유합니다. 조사 결과·완료 여부·메모만 회차별로 관리합니다.
+          {!isAdmin && <p>회차 삭제는 관리자 설정에서 로그인한 뒤 사용할 수 있습니다.</p>}
+          {deleting && isAdmin && <div className="mt-3 border border-red-300 bg-red-50 rounded-lg p-3" role="group" aria-label="회차 삭제 확인">
+            <p className="font-bold text-red-800">[{deleting.name}] 회차 삭제</p>
+            <p>이 회차와 조사 이력 {allAuditRecords.filter(r => r.sessionId === deleting.id).length}건을 영구 삭제합니다. 공통 비품과 다른 회차 기록은 유지됩니다.</p>
+            <label className="block mt-2">확인을 위해 회차 이름을 그대로 입력하세요.
+              <input aria-label="삭제할 회차 이름" value={confirmName} onChange={e => setConfirmName(e.target.value)} disabled={deleteBusy} className="block border rounded p-2 w-full bg-white" />
+            </label>
+            <button className="mt-2 px-3 py-2 bg-red-700 text-white rounded disabled:opacity-40" disabled={deleteBusy || confirmName !== deleting.name} onClick={async () => {
+              setDeleteBusy(true); setAssignmentError('');
+              try { await onDeleteSession(deleting, confirmName); setDeleting(null); setConfirmName(''); }
+              catch (error: any) { setAssignmentError(error.message || '회차 삭제에 실패했습니다.'); }
+              finally { setDeleteBusy(false); }
+            }}>{deleteBusy ? '삭제 중…' : '영구 삭제 확인'}</button>
+            <button className="ml-2 px-3 py-2 border rounded" disabled={deleteBusy} onClick={() => { setDeleting(null); setConfirmName(''); }}>취소</button>
+          </div>}
           {assignmentError && <p role="alert" className="text-red-700">{assignmentError}</p>}
         </div>
         {/* Header */}
@@ -247,6 +269,7 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {isAdmin && <button disabled={deleteBusy} className="px-3 py-2 text-xs border border-red-300 text-red-700 rounded-lg" onClick={() => { setDeleting(sess); setConfirmName(''); setAssignmentError(''); }}>회차 삭제</button>}
 
                       <button
                         onClick={() => handleExportSession(sess)}

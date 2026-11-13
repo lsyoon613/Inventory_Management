@@ -872,3 +872,13 @@ export async function fetchInventoryState(): Promise<{success: boolean; assets: 
   } catch (error) { console.warn('Inventory refresh failed', error); }
   return { success: false, assets: [], records: [], sessions: [] };
 }
+
+
+export async function deleteAuditSessionFromServer(id: string, confirmName: string): Promise<void> {
+  const response = await fetch(`/api/audit-sessions/${encodeURIComponent(id)}`, {
+    method: 'DELETE', headers: { ...getAuthHeaders(), ...dataEpochHeaders() },
+    body: JSON.stringify({ confirmName }), signal: AbortSignal.timeout(30000)
+  });
+  const data = await response.json();
+  if (!response.ok || data.success !== true) throw new Error(data.message || '회차 삭제가 확인되지 않았습니다. 새로고침 후 확인해 주세요.');
+}

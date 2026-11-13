@@ -135,6 +135,7 @@ export interface AdminAccount {
 }
 
 export interface DatabaseStore {
+  deletedAuditSessionIds?: string[];
   dataEpoch?: string;
   lastResetId?: string;
   mutations?: Record<string, { signature: string; response: any }>;
@@ -1714,11 +1715,34 @@ api.get('/audit-sessions', (_req: Request, res: Response) => {
   return res.json({ success: true, sessions: db.auditSessions });
 });
 
+api.delete('/audit-sessions/:id', requireAdmin, (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const session = db.auditSessions.find(s => s.id === id);
+  if (!session) return res.status(404).json({ success: false, message: '이미 삭제되었거나 존재하지 않는 회차입니다. 새로고침해 주세요.' });
+  if (req.body.confirmName !== session.name) return res.status(400).json({ success: false, message: '삭제할 회차 이름을 정확히 입력해 주세요.' });
+  const removed = db.auditRecords.filter(r => r.sessionId === id);
+  const codes = new Set(removed.map(r => r.assetCode));
+  db.auditSessions = db.auditSessions.filter(s => s.id !== id);
+  db.auditRecords = db.auditRecords.filter(r => r.sessionId !== id);
+  db.deletedAuditSessionIds = [...new Set([...(db.deletedAuditSessionIds || []), id])];
+  // Keep shared asset details; refresh only the derived latest-audit summary.
+  for (const asset of db.assets.filter(a => codes.has(a.자산코드))) {
+    asset.최근재물조사일 = null;
+    asset.최근재물조사결과 = '미조사';
+    preserveAuditSummary(asset);
+  }
+  saveDatabase();
+  broadcastEvent('audits:updated', { auditSessions: db.auditSessions, auditRecords: db.auditRecords });
+  broadcastEvent('assets:updated', { assets: db.assets });
+  return res.json({ success: true, deletedRecords: removed.length });
+});
+
 api.post('/audit-sessions', (req: Request, res: Response) => {
   const session = req.body;
   if (!session || !session.id) {
     return res.status(400).json({ success: false, message: '세션 정보가 필요합니다.' });
   }
+  if ((db.deletedAuditSessionIds || []).includes(session.id)) return res.status(409).json({ success: false, message: '삭제된 회차는 복원할 수 없습니다. 새 회차를 만들어 주세요.' });
   const idx = db.auditSessions.findIndex((s) => s.id === session.id);
   if (idx >= 0) db.auditSessions[idx] = session;
   else db.auditSessions.push(session);
@@ -1930,6 +1954,7 @@ api.post('/audit-records/batch', (req: Request, res: Response) => {
   if (!Array.isArray(records)) {
     return res.status(400).json({ success: false, message: '올바른 실사 기록 목록 형식이 아닙니다.' });
   }
+  if (records.some(r => (db.deletedAuditSessionIds || []).includes(r?.sessionId))) return res.status(409).json({ success: false, message: '삭제된 회차의 조사 기록은 저장할 수 없습니다.' });
   const recordMap = new Map<string, any>();
   db.auditRecords.forEach((r) => recordMap.set(r.id, r));
   records.forEach((r) => {

@@ -131,6 +131,29 @@ test('two server instances and fresh restarts share all assets and reject moving
   assert.ok((await get(c,'/api/assets')).assets.every((a: any) => !a.auditSessionIds && !a.excludedAuditSessionIds));
   assert.equal((await post(a,'/api/assets/batch',{assets:[asset('new-common')],sessionId:'obsolete-round'})).status,200);
   assert.equal((await get(c,'/api/assets')).assets.length,4);
+  const remove = async (token: string, name: string) => {
+    const response = await fetch(b+'/api/audit-sessions/A', {method:'DELETE',headers:{'Content-Type':'application/json',...(token ? {Authorization:`Bearer ${token}`} : {})},body:JSON.stringify({confirmName:name})});
+    return {status:response.status,data:await response.json()};
+  };
+  assert.equal((await remove('','A')).status,401);
+  assert.equal((await remove('invalid','A')).status,403);
+  const login=await post(a,'/api/auth/login',{username:'admin',password:'test-only-password'});
+  const token=login.data.token; assert.ok(token);
+  assert.equal((await remove(token,'wrong name')).status,400);
+  const before=await get(a,'/api/inventory-state');
+  gas.fail(); assert.equal((await remove(token,'A')).status,503);
+  assert.deepEqual((await get(a,'/api/inventory-state')).records,before.records);
+  assert.ok((await get(a,'/api/inventory-state')).sessions.some((s:any)=>s.id==='A'));
+  assert.equal((await remove(token,'A')).status,200);
+  const after=await get(c,'/api/inventory-state');
+  assert.equal(after.assets.length,before.assets.length);
+  assert.deepEqual(after.records,before.records.filter((r:any)=>r.sessionId!=='A'));
+  assert.deepEqual(after.sessions,before.sessions.filter((s:any)=>s.id!=='A'));
+  assert.equal(after.assets[0].최근재물조사결과,'수리필요');
+  assert.equal((await post(a,'/api/audit-sessions',{id:'A',name:'stale'})).status,409);
+  assert.equal((await post(a,'/api/audit-records',audit('stale','A','shared'))).status,400);
+  assert.equal((await remove(token,'A')).status,404);
+
 });
 
 

@@ -124,6 +124,7 @@ import {
   clearAllAssetsFromServer,
   syncAuditRecordToServer,
   syncAuditSessionToServer,
+  deleteAuditSessionFromServer,
   syncMoveRecordToServer,
   syncDisposalRecordToServer,
   fetchAuditRecordsFromServer,
@@ -2396,6 +2397,13 @@ export default function App() {
       />
 
       <AuditSessionManager
+        isAdmin={isAdminLoggedIn}
+        onDeleteSession={async (session, confirmName) => {
+          await deleteAuditSessionFromServer(session.id, confirmName);
+          if (selectedSessionId === session.id) setActiveSession(null);
+          await refreshData();
+          showToast(`회차 [${session.name}]와 해당 조사 이력을 삭제했습니다. 공통 비품은 유지됩니다.`);
+        }}
         isOpen={isSessionManagerOpen}
         onClose={() => setIsSessionManagerOpen(false)}
         sessions={sessions}
