@@ -13,8 +13,6 @@ interface AuditSessionManagerProps {
   onSelectSession: (session: AuditSession) => void;
   onCreateSession: (session: AuditSession) => Promise<void>;
   assets: Asset[];
-  selectedAssetCodes?: string[];
-  onAssignAssets: (sessionId: string, codes: string[]) => Promise<void>;
   allAuditRecords: AuditRecord[];
 }
 
@@ -26,12 +24,9 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
   onSelectSession,
   onCreateSession,
   assets = [],
-  selectedAssetCodes = [],
-  onAssignAssets,
   allAuditRecords = []
 }) => {
   const [assignmentError, setAssignmentError] = useState('');
-  const [assigning, setAssigning] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState(koreaDate());
@@ -55,14 +50,6 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
       normal: count('정상'), mismatch: count('위치불일치'), repair: count('수리필요'), unconfirmed: count('미확인'),
       completionRate: totalTarget ? Math.round(completed / totalTarget * 100) : 0, sessionRecords, targets };
   };
-  const assignSelected = async (id: string) => {
-    if (assigning) return;
-    setAssignmentError(''); setAssigning(id);
-    try { await onAssignAssets(id, selectedAssetCodes); }
-    catch (error: any) { setAssignmentError(error.message || '회차 대상 추가에 실패했습니다.'); }
-    finally { setAssigning(''); }
-  };
-
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
@@ -114,7 +101,7 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <div className="px-6 pt-4 text-sm text-slate-600">
-          공통 대장에서 비품을 체크한 뒤 아래 회차에 추가할 수 있습니다. 선택 {selectedAssetCodes.length}건.
+          비품 목록은 모든 회차가 공유합니다. 조사 결과·완료 여부·메모만 회차별로 관리합니다.
           {assignmentError && <p role="alert" className="text-red-700">{assignmentError}</p>}
         </div>
         {/* Header */}
@@ -260,10 +247,7 @@ export const AuditSessionManager: React.FC<AuditSessionManagerProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button disabled={!selectedAssetCodes.length || !!assigning} onClick={() => void assignSelected(sess.id)}
-                        className="px-3 py-2 rounded-lg border text-xs text-blue-700 disabled:opacity-40">
-                        {assigning === sess.id ? '추가 중…' : `선택 ${selectedAssetCodes.length}건을 이 회차에 추가`}
-                      </button>
+
                       <button
                         onClick={() => handleExportSession(sess)}
                         className="px-3 py-1.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-medium flex items-center gap-1 transition"

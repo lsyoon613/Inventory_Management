@@ -1,4 +1,3 @@
-import { belongsToSession, sessionIdsForAsset } from './shared/auditScope';
 import { koreaDate } from './shared/koreaDate';
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
@@ -1458,6 +1457,8 @@ function appendChangeHistory(req: Request, record: any, asset: any, type: string
 }
 
 function preserveAuditSummary(asset: any) {
+  delete asset.auditSessionIds;
+  delete asset.excludedAuditSessionIds;
   const latest = db.auditRecords.filter(r => r.assetCode === asset.자산코드)
     .sort((a, b) => (b.auditDate + (b.auditTimestamp || '')).localeCompare(a.auditDate + (a.auditTimestamp || '')))[0];
   if (latest) {
@@ -1479,7 +1480,6 @@ api.get('/assets', (_req: Request, res: Response) => {
 
 api.post('/assets', async (req: Request, res: Response) => {
   const { originalCode, action: requestedAction, sessionId, auditSessionIds: ignoredMembership, excludedAuditSessionIds: ignoredExclusions, ...asset } = req.body;
-  if (sessionId && !db.auditSessions.some(s => s.id === sessionId)) return res.status(400).json({ success: false, message: '존재하지 않는 조사 회차입니다.' });
   if (!asset || !asset.자산코드) {
     return res.status(400).json({ success: false, message: '자산코드가 필요합니다.' });
   }
@@ -1503,11 +1503,7 @@ api.post('/assets', async (req: Request, res: Response) => {
   } else {
     db.assets.push({ ...asset, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
   }
-  if (sessionId) {
-    const saved = db.assets.find(a => a.자산코드 === asset.자산코드)!;
-    saved.auditSessionIds = [...new Set([...sessionIdsForAsset(saved, db.auditRecords), sessionId])];
-    saved.excludedAuditSessionIds = (saved.excludedAuditSessionIds || []).filter((id: string) => id !== sessionId);
-  }
+
   if (previousAsset && (previousAsset.자산위치 !== asset.자산위치 || previousAsset.운영부서 !== asset.운영부서)) {
     db.moveRecords.push({ id: `edit-move-${req.header('X-Mutation-Id') || crypto.randomUUID()}`, assetCode: asset.자산코드,
       moveDate: koreaDate(), fromLocation: previousAsset.자산위치 || '', toLocation: asset.자산위치 || '',
@@ -1541,36 +1537,19 @@ api.post('/assets/batch', (req: Request, res: Response) => {
   if (!Array.isArray(assets) || !Array.isArray(targetCodes) || targetCodes.some(c => typeof c !== 'string') || assets.some(a => !a || typeof a.자산코드 !== 'string' || !a.자산코드.trim())) {
     return res.status(400).json({ success: false, message: '올바른 비품 목록과 자산코드가 필요합니다.' });
   }
-  if (sessionId && !db.auditSessions.some(s => s.id === sessionId)) return res.status(400).json({ success: false, message: '존재하지 않는 조사 회차입니다.' });
   const assetMap = new Map<string, any>(db.assets.map(a => [a.자산코드, { ...a }]));
   for (const input of assets) {
     const { auditSessionIds, excludedAuditSessionIds, ...a } = input;
     assetMap.set(a.자산코드, preserveAuditSummary({ ...assetMap.get(a.자산코드), ...a }));
   }
-  const codes = [...new Set([...assets.map(a => a.자산코드), ...targetCodes])];
-  if (codes.some(code => !assetMap.has(code))) return res.status(400).json({ success: false, message: '공통 자산대장에 없는 비품은 회차에 추가할 수 없습니다.' });
-  if (sessionId) for (const code of codes) {
-    const a = assetMap.get(code);
-    a.auditSessionIds = [...new Set([...sessionIdsForAsset(a, db.auditRecords), sessionId])];
-    a.excludedAuditSessionIds = (a.excludedAuditSessionIds || []).filter((id: string) => id !== sessionId);
-  }
   db.assets = [...assetMap.values()];
   saveDatabase();
   broadcastEvent('assets:updated', { assets: db.assets });
-  return res.json({ success: true, count: assets.length, assignedCount: sessionId ? codes.length : 0 });
+  return res.json({ success: true, count: assets.length, assignedCount: 0 });
 });
 
-api.post('/audit-sessions/:id/assets/remove', (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { codes } = req.body;
-  if (!db.auditSessions.some(s => s.id === id) || !Array.isArray(codes) || codes.some(c => typeof c !== 'string')) return res.status(400).json({ success: false, message: '회차와 자산코드를 확인하세요.' });
-  for (const a of db.assets.filter(a => codes.includes(a.자산코드))) {
-    a.auditSessionIds = sessionIdsForAsset(a, db.auditRecords).filter(s => s !== id);
-    a.excludedAuditSessionIds = [...new Set([...(a.excludedAuditSessionIds || []), id])];
-  }
-  saveDatabase();
-  broadcastEvent('assets:updated', { assets: db.assets });
-  return res.json({ success: true });
+api.post('/audit-sessions/:id/assets/remove', (_req: Request, res: Response) => {
+  return res.status(409).json({ success: false, message: '비품은 공통 자산대장에서 관리합니다. 화면을 새로고침하세요.' });
 });
 
 api.put('/assets/:code', async (req: Request, res: Response) => {
@@ -1762,7 +1741,6 @@ api.post('/audit-records', async (req: Request, res: Response) => {
   const round = db.auditSessions.find(s => s.id === record.sessionId);
   if (!round) return res.status(400).json({ success: false, message: '유효한 조사 회차를 선택하세요.' });
   const target = db.assets.find(a => a.자산코드 === record.assetCode)!;
-  if (!belongsToSession(target, round.id, db.auditRecords)) return res.status(409).json({ success: false, message: '이 회차의 조사 대상이 아닙니다. 회차에 비품을 추가한 뒤 조사하세요.' });
   const prior = db.auditRecords.find(r => r.id === record.id);
   if (prior && (prior.sessionId !== record.sessionId || prior.assetCode !== record.assetCode)) return res.status(409).json({ success: false, message: '기존 조사 기록의 회차나 비품을 바꿀 수 없습니다.' });
   record.sessionName = round.name;
@@ -2058,7 +2036,6 @@ api.post('/asset/inspect', async (req: Request, res: Response) => {
   const finalRoundId = round_id || roundId;
   const sessionObj = db.auditSessions.find((s) => s.id === finalRoundId);
   if (!sessionObj) return res.status(400).json({ success: false, message: '조사 회차를 선택하세요.' });
-  if (!belongsToSession(existingAsset, finalRoundId, db.auditRecords)) return res.status(409).json({ success: false, message: '선택 회차의 조사 대상이 아닙니다.' });
   const sessionName = sessionObj.name;
 
   // 2. 재물조사 결과 영구 저장 (기존 메타데이터 안전하게 유지)

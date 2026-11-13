@@ -4,7 +4,7 @@
  * Do not publish the spreadsheet or place APP_SECRET in browser/VITE variables.
  */
 var TABLES = [
-  { key: 'assets', name: '자산대장', columns: ['자산코드','자산명','자산분류','취득일자','취득수량','현재수량','자산금액','감가상각충당금','잔존가액','자산상태','자산위치','운영부서','용도','최근재물조사일','최근재물조사결과','회차ID목록'], fields: ['자산코드','자산명','자산분류','취득일자','취득수량','현재수량','자산금액','감가상각충당금','잔존가액','자산상태','자산위치','운영부서','용도','최근재물조사일','최근재물조사결과','auditSessionIds'] },
+  { key: 'assets', name: '자산대장', columns: ['자산코드','자산명','자산분류','취득일자','취득수량','현재수량','자산금액','감가상각충당금','잔존가액','자산상태','자산위치','운영부서','용도','최근재물조사일','최근재물조사결과'], fields: ['자산코드','자산명','자산분류','취득일자','취득수량','현재수량','자산금액','감가상각충당금','잔존가액','자산상태','자산위치','운영부서','용도','최근재물조사일','최근재물조사결과'] },
   { key: 'auditRecords', name: '재물조사결과표', columns: ['기록ID','회차명','자산명','자산코드','조사일자','조사결과','전산등록위치','실제확인위치','조사메모','조사완료여부','수정이력','회차ID'], fields: ['id','sessionName','assetName','assetCode','auditDate','result','registeredLocation','actualLocation','memo','isCompleted','editHistory','sessionId'] },
   { key: 'assetHistories', name: '자산수정이력', columns: ['기록ID','자산코드','자산명','구분','수정일시','수정자','사유','변경내용'], fields: ['id','assetCode','assetName','changeType','editedAt','editor','reason','changes'] },
   { key: 'auditSessions', name: '조사회차', columns: ['회차ID','회차명'], fields: ['id','name'] },
@@ -56,10 +56,12 @@ function doPost(e) {
       var prop = byName[table.name];
       if (!prop) throw new Error('필수 시트가 없습니다: ' + table.name);
       var height = Math.max(newRows.length, oldRows.length) + 1;
-      var width = table.columns.length + 1;
+      var width = Math.max(table.columns.length + 1, previous.headers[i].length);
       if (height > prop.gridProperties.rowCount) requests.push({ appendDimension: { sheetId: prop.sheetId, dimension: 'ROWS', length: height - prop.gridProperties.rowCount } });
       if (width > prop.gridProperties.columnCount) requests.push({ appendDimension: { sheetId: prop.sheetId, dimension: 'COLUMNS', length: width - prop.gridProperties.columnCount } });
-      requests.push(update_(prop.sheetId, 0, [table.columns.concat(['시스템데이터_JSON'])], width));
+      var nextHeader = table.columns.concat(['시스템데이터_JSON']);
+      while (nextHeader.length < width) nextHeader.push('');
+      requests.push(update_(prop.sheetId, 0, [nextHeader], width));
       // Compare complete rows. Changed ranges are committed with the revision in ONE atomic API call.
       var start = -1, changed = [];
       function flush() {
@@ -68,7 +70,8 @@ function doPost(e) {
         start = -1; changed = [];
       }
       for (var r = 0; r < height - 1; r++) {
-        var next = newRows[r] || Array(width).fill('');
+        var next = newRows[r] || [];
+        while (next.length < width) next.push('');
         var old = oldRows[r] || [];
         while (old.length < width) old.push('');
         if (JSON.stringify(next) !== JSON.stringify(old)) {
@@ -87,14 +90,17 @@ function doPost(e) {
 }
 
 function readState_(id) {
-  var result = Sheets.Spreadsheets.Values.batchGet(id, { ranges: TABLES.map(function(t) { return "'" + t.name + "'!A:" + String.fromCharCode(65 + t.columns.length); }), valueRenderOption: 'UNFORMATTED_VALUE' });
-  var state = {}, allRows = [];
+  var result = Sheets.Spreadsheets.Values.batchGet(id, { ranges: TABLES.map(function(t) { return "'" + t.name + "'!A:" + String.fromCharCode(66 + t.columns.length); }), valueRenderOption: 'UNFORMATTED_VALUE' });
+  var state = {}, allRows = [], headers = [];
   TABLES.forEach(function(t, i) {
     var values = result.valueRanges[i].values || [];
+    while (values[0] && values[0].length && values[0][values[0].length - 1] === '') values[0].pop();
+    headers.push(values[0] || []);
     var header = t.columns.concat(['시스템데이터_JSON']);
     var legacyHeader = t.columns.filter(function(c) { return c !== '회차ID목록' && c !== '회차ID'; }).concat(['시스템데이터_JSON']);
     if (JSON.stringify(values[0]) !== JSON.stringify(header) &&
-        !((t.key === 'assets' || t.key === 'auditRecords') && JSON.stringify(values[0]) === JSON.stringify(legacyHeader))) {
+        !((t.key === 'assets' || t.key === 'auditRecords') && JSON.stringify(values[0]) === JSON.stringify(legacyHeader)) &&
+        !(t.key === 'assets' && JSON.stringify(values[0]) === JSON.stringify(t.columns.concat(['회차ID목록','시스템데이터_JSON'])))) {
       throw new Error(t.name + '의 열 이름이나 순서가 변경됐습니다. 자동 저장을 중단합니다.');
     }
     var rows = values.slice(1);
@@ -105,13 +111,14 @@ function readState_(id) {
       var raw = row[values[0].length - 1];
       if (!raw) throw new Error(t.name + '의 시스템 데이터가 누락됐습니다.');
       var item = JSON.parse(raw);
+      if (t.key === 'assets') { delete item.auditSessionIds; delete item.excludedAuditSessionIds; }
       if (t.map) items[row[0]] = item;
       else items.push(item);
     });
     if (t.key === '_meta') Object.keys(items).forEach(function(k) { state[k] = items[k]; });
     else state[t.key] = items;
   });
-  return { state: state, rows: allRows };
+  return { state: state, rows: allRows, headers: headers };
 }
 function value_(v) {
   if (v === null || v === undefined) return '';
@@ -126,12 +133,9 @@ function rows_(t, state) {
   }
   if (t.map) return Object.keys(source || {}).sort().map(function(k) { return [k, JSON.stringify(source[k])]; });
   return (source || []).map(function(item) {
+    if (t.key === 'assets') { item = Object.assign({}, item); delete item.auditSessionIds; delete item.excludedAuditSessionIds; }
     return t.fields.map(function(k) {
-      if (k === 'auditSessionIds') {
-        var ids = (item.auditSessionIds || []).slice();
-        (state.auditRecords || []).forEach(function(r) { if (r.assetCode === item.자산코드 && r.sessionId && ids.indexOf(r.sessionId) < 0) ids.push(r.sessionId); });
-        return JSON.stringify(ids.filter(function(id) { return (item.excludedAuditSessionIds || []).indexOf(id) < 0; }));
-      }
+
       if (k === 'isCompleted') return item[k] === false ? '미완료' : '완료';
       if (k === 'assetName' && !item[k]) {
         var asset = state.assets.find(function(a) { return a.자산코드 === item.assetCode; });

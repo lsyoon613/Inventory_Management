@@ -378,11 +378,11 @@ export async function syncInitialDataToServer(data: {
 }
 
 export async function syncAssetToServer(asset: Asset, action?: 'addAsset' | 'updateAsset', originalCode?: string, sessionId?: string): Promise<SaveReceipt> {
-  return requireServerSave('/api/assets', { ...asset, ...(sessionId ? { sessionId } : {}), ...(action ? { action } : {}), ...(originalCode ? { originalCode } : {}) });
+  return requireServerSave('/api/assets', { ...asset, ...(action ? { action } : {}), ...(originalCode ? { originalCode } : {}) });
 }
 
 export async function syncAssetsBatchToServer(assets: Asset[], sessionId?: string, targetCodes: string[] = []): Promise<void> {
-  await requireServerSave('/api/assets/batch', { assets, sessionId, targetCodes });
+  await requireServerSave('/api/assets/batch', { assets });
 }
 
 export async function fetchAssetsFromServer(): Promise<{ success: boolean; assets: Asset[] }> {

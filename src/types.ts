@@ -1,6 +1,4 @@
 export interface Asset {
-  auditSessionIds?: string[];
-  excludedAuditSessionIds?: string[];
   // Legacy 13 fields (Mandatory existing system schema)
   자산분류: string;
   자산코드: string; // Unique Primary Key

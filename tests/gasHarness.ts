@@ -65,6 +65,16 @@ export function gasHarness() {
     call(data: any) { return this.post({ protocol: 2, secret, ...data }); },
     fail() { failNext = true; },
     rows(name: string) { return structuredClone(sheets.find(s => s.properties.title === name)?.rows); },
+    prepareMembershipColumns() {
+      const sheet = sheets.find(s => s.properties.title === '자산대장');
+      const index = sheet.rows[0].indexOf('시스템데이터_JSON');
+      sheet.rows[0].splice(index, 0, '회차ID목록');
+      for (const row of sheet.rows.slice(1)) {
+        const item = JSON.parse(row[index]);
+        item.auditSessionIds = ['A']; item.excludedAuditSessionIds = ['B'];
+        row[index] = JSON.stringify(item); row.splice(index, 0, '["A"]');
+      }
+    },
     prepareOldRoundColumns() {
       for (const sheet of sheets) {
         const column = sheet.properties.title === '자산대장' ? '회차ID목록' : sheet.properties.title === '재물조사결과표' ? '회차ID' : '';

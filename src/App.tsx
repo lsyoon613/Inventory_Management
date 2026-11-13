@@ -1,4 +1,4 @@
-import { assetsForSession, recordsForSession, belongsToSession } from '../shared/auditScope';
+import { assetsForSession, recordsForSession } from '../shared/auditScope';
 import { removeRoundAssets, fetchInventoryState } from './services/api';
 import { refreshStorageIdentity } from './services/api';
 import { koreaDate } from '../shared/koreaDate';
@@ -178,7 +178,6 @@ export default function App() {
   const roundRecords = useMemo(() => recordsForSession(masterAssets, allAuditRecords, activeSession?.id || null), [masterAssets, allAuditRecords, activeSession?.id]);
   const lookupRoundAsset = async (code: string) => {
     const asset = masterAssets.find(a => a.자산코드 === code);
-    if (asset && activeSession && !belongsToSession(asset, activeSession.id, allAuditRecords)) throw new Error('공통 자산대장에는 있지만 선택한 회차의 조사 대상은 아닙니다. 회차에 먼저 추가하세요.');
     return assets.find(a => a.자산코드 === code) || null;
   };
   const [allMoveRecords, setAllMoveRecords] = useState<MoveRecord[]>(() => loadMoveRecordsFromStorage() || []);
@@ -932,13 +931,8 @@ export default function App() {
 
   // Single Asset Delete
   const handleDeleteAsset = async (asset: Asset) => {
-    if (activeSession) {
-      if (!window.confirm(`[${activeSession.name}] 조사 대상에서 이 비품을 제외할까요? 공통 대장과 기존 조사 이력은 유지됩니다.`)) return;
-      try { await removeRoundAssets(activeSession.id, [asset.자산코드]); await refreshData(); setIsDetailOpen(false); showToast('이 회차의 조사 대상에서 제외했습니다.'); }
-      catch (error: any) { showToast(error.message); }
-      return;
-    }
-    const isConfirmed = window.confirm(`[${asset.자산명} (${asset.자산코드})]\n해당 비품을 삭제하시겠습니까?`);
+
+    const isConfirmed = window.confirm(`[${asset.자산명} (${asset.자산코드})]\n공통 자산대장에서 해당 비품을 삭제하시겠습니까? 모든 회차의 비품 목록에 영향을 줍니다.`);
     if (!isConfirmed) {
       return;
     }
@@ -980,12 +974,7 @@ export default function App() {
 
   // Bulk Asset Delete
   const handleBulkDelete = async () => {
-    if (activeSession) {
-      if (!window.confirm(`[${activeSession.name}] 조사 대상에서 선택한 ${selectedCodes.size}건을 제외할까요? 공통 대장과 기존 조사 이력은 유지됩니다.`)) return;
-      try { await removeRoundAssets(activeSession.id, [...selectedCodes]); setSelectedCodes(new Set()); await refreshData(); showToast('이 회차의 조사 대상에서 제외했습니다.'); }
-      catch (error: any) { showToast(error.message); }
-      return;
-    }
+
     if (selectedCodes.size === 0) {
       alert('삭제할 비품을 선택해 주세요.');
       return;
@@ -993,7 +982,7 @@ export default function App() {
 
     const count = selectedCodes.size;
     const isConfirmed = window.confirm(
-      `선택한 ${count}개의 비품을 삭제하시겠습니까?\n삭제된 비품은 대장에서 영구히 제거됩니다.`
+      `선택한 ${count}개의 비품을 삭제하시겠습니까?\n삭제된 비품은 공통 대장에서 영구히 제거되며 모든 회차의 비품 목록에 영향을 줍니다.`
     );
     if (!isConfirmed) {
       return;
@@ -1068,7 +1057,7 @@ export default function App() {
     uploadedCodes: string[] = []
   ) => {
     const combined = [...newAssets, ...updatedAssets];
-    if (combined.length > 0 || (activeSession && uploadedCodes.length > 0)) {
+    if (combined.length > 0) {
       await syncAssetsBatchToServer(combined, activeSession?.id, uploadedCodes);
     }
     await refreshData();
@@ -1343,16 +1332,16 @@ export default function App() {
       <SaveStatusBanner message={toastMessage} />
 
       <section className="px-4 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-3">
-        <label htmlFor="round-scope" className="text-sm font-bold">조회 및 등록 범위</label>
+        <label htmlFor="round-scope" className="text-sm font-bold">조회할 조사 회차</label>
         <select id="round-scope" className="border rounded-lg px-3 py-2 max-w-full text-sm" value={activeSession?.id || ''}
           onChange={e => setActiveSession(sessions.find(s => s.id === e.target.value) || null)}>
           <option value="">공통 자산대장 · 전체 회차</option>
           {sessions.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <button className="text-sm text-blue-700 underline" onClick={() => setIsSessionManagerOpen(true)}>회차 관리 및 대상 추가</button>
+        <button className="text-sm text-blue-700 underline" onClick={() => setIsSessionManagerOpen(true)}>회차 관리</button>
         <p className="basis-full text-xs text-slate-600">{activeSession
-          ? `이 회차의 대상 ${assets.length}건과 조사 결과만 표시합니다. 업로드한 비품은 이 회차에 추가됩니다. 비품 기본정보는 공통으로 관리합니다.`
-          : '전체 비품을 관리합니다. 회차를 선택하면 해당 회차의 대상과 조사 결과만 표시합니다. 기존 비품은 체크 후 회차 관리에서 대상에 추가할 수 있습니다.'}</p>
+          ? `공통 비품 ${assets.length}건을 표시합니다. 조사 결과·완료 여부·메모는 선택한 회차 기준입니다. 업로드는 공통 자산대장에 등록됩니다.`
+          : '전체 비품을 공통으로 관리합니다. 회차를 선택하면 같은 비품 목록에서 해당 회차의 조사 결과를 확인할 수 있습니다.'}</p>
       </section>
 
       {isMobile ? (
@@ -2411,12 +2400,6 @@ export default function App() {
         onClose={() => setIsSessionManagerOpen(false)}
         sessions={sessions}
         activeSession={activeSession}
-        selectedAssetCodes={[...selectedCodes]}
-        onAssignAssets={async (sessionId, codes) => {
-          await syncAssetsBatchToServer([], sessionId, codes);
-          await refreshData();
-          showToast(`${codes.length}건을 회차에 추가했습니다.`);
-        }}
         onSelectSession={(sess) => {
           setActiveSession(sess);
           showToast(`[${sess.name}] 회차로 전환되었습니다.`);

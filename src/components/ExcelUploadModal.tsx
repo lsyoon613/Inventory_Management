@@ -110,7 +110,7 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
-        <p className="px-6 pt-4 text-sm font-semibold text-blue-700">등록 범위: {scopeName} · 기존 비품을 유지해도 선택 회차의 대상에는 추가됩니다.</p>
+        <p className="px-6 pt-4 text-sm font-semibold text-blue-700">등록 위치: 공통 자산대장 · 선택한 조사 회차와 관계없이 모든 회차에서 같은 비품을 조회합니다.</p>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div className="flex items-center gap-2">
@@ -228,7 +228,7 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
                       <div>
                         <span>기존 데이터 유지 (스킵)</span>
                         <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                          기존 기본정보는 유지하고, 선택한 회차의 조사 대상에 추가합니다. 신규 코드는 새로 등록합니다.
+                          기존 비품의 기본정보는 유지합니다. 신규 코드는 공통 자산대장에 등록합니다.
                         </p>
                       </div>
                     </label>
