@@ -12,7 +12,16 @@ interface MoveModalProps {
   managedDepartments?: ManagedCategoryItem[];
 }
 
-const DEFAULT_DEPARTMENTS = ['관리부서', '운영부서'];
+const DEFAULT_DEPARTMENTS = [
+  '총무행정팀',
+  '사례관리팀',
+  '서비스제공팀',
+  '지역조직화팀',
+  '재가복지팀',
+  '주간보호센터',
+  '어린이집/유치원',
+  '부설연구소'
+];
 
 export const MoveModal: React.FC<MoveModalProps> = ({
   isOpen,
@@ -121,7 +130,7 @@ export const MoveModal: React.FC<MoveModalProps> = ({
               required
               value={toLocation}
               onChange={(e) => setToLocation(e.target.value)}
-              placeholder="예: 회의실"
+              placeholder="예: 3층 프로그램실 2"
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <datalist id="move-modal-locations-list">

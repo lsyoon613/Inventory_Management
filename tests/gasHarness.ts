@@ -6,6 +6,7 @@ export function gasHarness() {
   let failNext = false;
   let batchCount = 0;
   const secret = 'local-test-secret-0123456789-abcdef';
+  const props: Record<string, string> = {};
   function rangeValues(range: string) {
     const name = range.split("'")[1];
     const sheet = sheets.find(s => s.properties.title === name);
@@ -17,7 +18,11 @@ export function gasHarness() {
     return { values };
   }
   const context = vm.createContext({
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (key: string) => key === 'APP_SECRET' ? secret : 'test-sheet' }) },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (key: string) => key === 'APP_SECRET' ? secret : key === 'SPREADSHEET_ID' ? 'test-sheet' : (Object.prototype.hasOwnProperty.call(props, key) ? props[key] : null),
+      setProperty: (key: string, value: string) => { props[key] = String(value); },
+      deleteProperty: (key: string) => { delete props[key]; }
+    }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, hasLock: () => true, releaseLock() {} }) },
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: (text: string) => ({ setMimeType: () => text }) },
     Sheets: { Spreadsheets: {
@@ -65,6 +70,29 @@ export function gasHarness() {
     call(data: any) { return this.post({ protocol: 2, secret, ...data }); },
     fail() { failNext = true; },
     rows(name: string) { return structuredClone(sheets.find(s => s.properties.title === name)?.rows); },
+    property(key: string) { return Object.prototype.hasOwnProperty.call(props, key) ? props[key] : null; },
+    markDirty(sheetName = '자산대장') {
+      (context as any).__editSheetName = sheetName;
+      vm.runInContext("markSheetDirty({ range: { getSheet: function() { return { getName: function() { return __editSheetName; } }; } } })", context);
+    },
+    setCell(name: string, rowIndex: number, colIndex: number, value: any) {
+      const sheet = sheets.find(s => s.properties.title === name);
+      if (!sheet) throw new Error('Missing sheet: ' + name);
+      sheet.rows[rowIndex] ||= [];
+      sheet.rows[rowIndex][colIndex] = value;
+    },
+    appendRow(name: string, values: any[]) {
+      const sheet = sheets.find(s => s.properties.title === name);
+      if (!sheet) throw new Error('Missing sheet: ' + name);
+      let index = sheet.rows.length;
+      while (index > 0 && !sheet.rows[index - 1]?.length) index--;
+      sheet.rows[index] = values.slice();
+    },
+    deleteRow(name: string, rowIndex: number) {
+      const sheet = sheets.find(s => s.properties.title === name);
+      if (!sheet) throw new Error('Missing sheet: ' + name);
+      sheet.rows.splice(rowIndex, 1);
+    },
     prepareMembershipColumns() {
       const sheet = sheets.find(s => s.properties.title === '자산대장');
       const index = sheet.rows[0].indexOf('시스템데이터_JSON');

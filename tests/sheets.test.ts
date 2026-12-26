@@ -25,14 +25,14 @@ test('rename initialized tabs: only three legacy sheets deleted, atomic failure 
 
 test('Apps Script: exact columns, actual results, atomic failures, CAS, authentication and unknown actions', () => {
   const gas = gasHarness();
-  const state: any = { admin: { name: 'test' }, assets: [{ 자산코드: 'TEST-ASSET-001', 자산명: 'dd' }], auditRecords: [{ id: 'audit1', assetCode: 'TEST-ASSET-001', assetName: 'dd', result: '정상', memo: '=IMPORTXML("bad")', isCompleted: true }], assetHistories: [], auditSessions: [], moveRecords: [], disposalRecords: [], categories: [], masterCodes: [], mutations: {}, sessions: {} };
+  const state: any = { admin: { name: 'test' }, assets: [{ 자산코드: 'WEL-2026-477', 자산명: 'dd' }], auditRecords: [{ id: 'audit1', assetCode: 'WEL-2026-477', assetName: 'dd', result: '정상', memo: '=IMPORTXML("bad")', isCompleted: true }], assetHistories: [], auditSessions: [], moveRecords: [], disposalRecords: [], categories: [], masterCodes: [], mutations: {}, sessions: {} };
   assert.equal(gas.post({ action: 'readState' }).code, 'AUTH_REQUIRED');
   assert.equal(gas.call({ action: 'deleteAsset' }).status, 'error');
   assert.equal(gas.call({ action: 'readState' }).state, null);
   assert.equal(gas.call({ action: 'commitState', expectedRevision: 0, state }).status, 'success');
   const rows = gas.rows('재물조사결과표');
   const header = rows[0], row = rows[1];
-  assert.equal(row[header.indexOf('자산코드')], 'TEST-ASSET-001');
+  assert.equal(row[header.indexOf('자산코드')], 'WEL-2026-477');
   assert.equal(row[header.indexOf('자산명')], 'dd');
   assert.equal(row[header.indexOf('조사결과')], '정상');
   assert.equal(row[header.indexOf('조사메모')], '=IMPORTXML("bad")');
@@ -96,14 +96,14 @@ test('Sheets primary HTTP: two instances, response loss/retry, correction, failu
     return { status: r.status, data: await r.json() };
   };
   const a = await start(), b = await start();
-  const assets = Array.from({ length: 1500 }, (_, i) => ({ 자산코드: i ? `A-${i}` : 'TEST-ASSET-001', 자산명: i ? `비품 ${i}` : 'dd', 자산위치: 'Room A' }));
+  const assets = Array.from({ length: 1500 }, (_, i) => ({ 자산코드: i ? `A-${i}` : 'WEL-2026-477', 자산명: i ? `비품 ${i}` : 'dd', 자산위치: 'Room A' }));
   assert.equal((await post(a, '/api/assets/batch', { assets }, 'upload1500')).data.success, true);
   const uploaded = gas.call({ action: 'readState' }).state.assets;
   assert.equal(uploaded.length, 1500);
   assert.ok(uploaded.every((x: any) => x.자산코드), JSON.stringify(uploaded.filter((x: any) => !x.자산코드).slice(0, 2)));
   await post(a, '/api/audit-sessions', { id: 'session-2026-1', name: '정기조사' }, 'round-setup');
-  await post(a, '/api/assets/batch', { assets: [], sessionId: 'session-2026-1', targetCodes: ['TEST-ASSET-001'] }, 'membership-setup');
-  const audit = { id: 'audit-1', assetCode: 'TEST-ASSET-001', assetName: 'dd', sessionId: 'session-2026-1', sessionName: '정기조사', auditDate: '2026-11-13', result: '정상', actualLocation: 'Room B', memo: '실제 조사 메모', isCompleted: true };
+  await post(a, '/api/assets/batch', { assets: [], sessionId: 'session-2026-1', targetCodes: ['WEL-2026-477'] }, 'membership-setup');
+  const audit = { id: 'audit-1', assetCode: 'WEL-2026-477', assetName: 'dd', sessionId: 'session-2026-1', sessionName: '정기조사', auditDate: '2026-11-13', result: '정상', actualLocation: 'Room B', memo: '실제 조사 메모', isCompleted: true };
   let saved = await post(b, '/api/audit-records', audit, 'audit-request');
   assert.equal(saved.data.success, true, JSON.stringify(saved));
   assert.equal(saved.data.storage, 'google-sheets');

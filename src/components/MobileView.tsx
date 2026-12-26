@@ -87,6 +87,7 @@ interface MobileViewProps {
   onOpenSessionManager: () => void;
   onOpenExcelUpload: () => void;
   onDownloadExcel: () => void;
+  onDownloadStandaloneHtml: () => void;
   onToggleSampleData: () => void;
   hasSampleData: boolean;
   onShowUsageGuide: () => void;
@@ -143,6 +144,7 @@ export const MobileView: React.FC<MobileViewProps> = ({
   onOpenSessionManager,
   onOpenExcelUpload,
   onDownloadExcel,
+  onDownloadStandaloneHtml,
   onToggleSampleData,
   hasSampleData,
   onShowUsageGuide,
@@ -1050,7 +1052,17 @@ export const MobileView: React.FC<MobileViewProps> = ({
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </button>
 
-
+                  <button
+                    type="button"
+                    onClick={onDownloadStandaloneHtml}
+                    className="w-full p-3.5 flex items-center justify-between hover:bg-slate-50 transition text-left"
+                  >
+                    <div className="flex items-center gap-2.5 font-bold text-slate-800">
+                      <Download className="w-4 h-4 text-teal-600" />
+                      단일 실행본 HTML 다운로드 (오프라인용)
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
 
                   <button
                     type="button"

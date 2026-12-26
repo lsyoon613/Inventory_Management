@@ -152,7 +152,7 @@ export const AuditDirectModal: React.FC<AuditDirectModalProps> = ({
                 required
                 value={actualLocation}
                 onChange={(e) => setActualLocation(e.target.value)}
-                placeholder="예: 회의실"
+                placeholder="예: 3층 프로그램실 1"
                 className="w-full px-3 py-2 text-xs border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
               />
               <span className="text-[11px] text-amber-700 mt-1 block">

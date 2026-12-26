@@ -1,0 +1,2003 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>사회복지관 비품·재물조사 관리 시스템 (단일 실행본)</title>
+  <meta name="description" content="사회복지관 전용 비품 관리 및 기존 전산 호환 엑셀 입출력, QR/바코드 재물조사, 시설 위치 지도 뷰, 이동·폐기 이력 관리 웹 애플리케이션">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <!-- HTML5 QR / Barcode Scanner CDN -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- QR Code Generator CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-feature-settings: 'tnum';
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    #qr-reader video { border-radius: 0.5rem; object-fit: cover; }
+
+    @media screen {
+      .print-only { display: none !important; }
+    }
+    @media print {
+      @page { size: A4 portrait; margin: 8mm; }
+      body { background: #ffffff !important; color: #000000 !important; margin: 0 !important; }
+      header, nav, footer, aside, .no-print, [role="dialog"], button, input, select, section:not(.print-only) {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+      }
+      .print-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+<div role="status" style="position:sticky;top:0;z-index:99999;background:#fef3c7;color:#78350f;padding:12px;font-weight:bold">독립 실행본 — 모든 입력은 이 기기에만 저장됩니다. 서버 저장 및 다른 기기 연동은 지원하지 않습니다.</div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <div class="flex items-center gap-3 whitespace-nowrap shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm shadow-xs">
+          복지
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight">사회복지관 비품·재물조사 관리 시스템</h1>
+          <p class="text-[11px] text-slate-500">기존 전산 호환 표준 13개 컬럼 · QR/바코드 실사 · 위치 지도 뷰</p>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+        <button onclick="switchView('table')" id="nav-btn-table" class="text-blue-600 font-semibold hover:text-blue-700 transition whitespace-nowrap">전체 비품 대장</button>
+        <button onclick="switchView('map')" id="nav-btn-map" class="hover:text-blue-600 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+          위치별 지도 뷰
+        </button>
+        <button onclick="openScannerModal()" class="hover:text-blue-600 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+          현장 QR 실사
+        </button>
+        <button onclick="openSessionModal()" class="hover:text-blue-600 transition whitespace-nowrap">재물조사 회차 관리</button>
+        <button onclick="openExcelUploadModal()" class="hover:text-blue-600 transition whitespace-nowrap">전산 엑셀 업로드</button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openScannerModal()" class="px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition shadow-xs flex items-center gap-1.5 whitespace-nowrap">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          현장 QR 스캔
+        </button>
+        <button onclick="openAssetFormModal()" class="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition whitespace-nowrap">
+          + 신규 비품 등록
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+
+    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3" id="kpi-grid"></section>
+
+    <!-- 5-Step Beginner Guide -->
+    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+      <div class="flex items-center gap-2.5 mb-3">
+        <div class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs">QR</div>
+        <h3 class="text-sm font-bold text-slate-900">초보자도 쉽게 따라 하는 비품 QR코드 생성 & 라벨 인쇄 5단계 순서</h3>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+        <div class="bg-white p-3 rounded-xl border border-blue-100">
+          <span class="font-bold text-blue-600 block mb-1">1단계</span>
+          <p class="text-slate-700">비품 목록에서 QR코드를 만들 비품을 체크박스로 선택합니다.</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-blue-100">
+          <span class="font-bold text-blue-600 block mb-1">2단계</span>
+          <p class="text-slate-700"><strong>[QR 라벨 일괄 출력]</strong> 또는 비품의 <strong>[QR]</strong> 버튼을 누릅니다.</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-blue-100">
+          <span class="font-bold text-blue-600 block mb-1">3단계</span>
+          <p class="text-slate-700">미리보기에서 규격을 확인하고 <strong>[인쇄]</strong>를 눌러 A4 용지에 출력합니다.</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-blue-100">
+          <span class="font-bold text-blue-600 block mb-1">4단계</span>
+          <p class="text-slate-700">출력한 QR코드 스티커 라벨을 해당 비품에 부착합니다.</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-blue-100">
+          <span class="font-bold text-blue-600 block mb-1">5단계</span>
+          <p class="text-slate-700">재물조사 시 <strong>[현장 QR 실사]</strong> 카메라로 비품 QR을 비추어 조사합니다.</p>
+        </div>
+      </div>
+    </div>
+
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex-1 flex gap-2">
+          <div class="relative flex-1">
+            <input type="text" id="searchInput" oninput="handleSearchChange()" placeholder="자산명, 자산코드, 위치, 부서, 용도 검색..." class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          </div>
+          <button onclick="resetFilters()" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition whitespace-nowrap">
+            필터 초기화
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="exportFixedAsset30Excel()" class="px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 rounded-lg transition flex items-center gap-1.5 shadow-sm" title="제공 양식 30개 컬럼 규격 일치 .xlsx 파일 생성 (시트명: 고정자산일괄입력 양식)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            고정자산 일괄등록 엑셀 생성 (30개 컬럼 .xlsx)
+          </button>
+          <button onclick="printAllFilteredQr()" class="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg transition flex items-center gap-1.5 shadow-xs">
+            <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+            QR 라벨 일괄 출력
+          </button>
+          <button onclick="exportCurrentAssetsExcel()" class="px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg transition flex items-center gap-1.5 shadow-xs">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            13개 컬럼 엑셀
+          </button>
+          <button onclick="openExcelUploadModal()" class="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l4-4m0 0l4 4m-4-4v12"></path></svg>
+            엑셀 파일 업로드
+          </button>
+          <button onclick="toggleSampleData()" id="btn-sample-toggle" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            샘플 비품 생성/제거
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t border-slate-100 text-xs">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">자산분류</label>
+          <select id="filterCategory" onchange="handleFilterChange()" class="w-full p-1.5 border border-slate-300 rounded-md bg-white">
+            <option value="">전체 분류</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">자산위치</label>
+          <select id="filterLocation" onchange="handleFilterChange()" class="w-full p-1.5 border border-slate-300 rounded-md bg-white">
+            <option value="">전체 위치</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">운영부서</label>
+          <select id="filterDepartment" onchange="handleFilterChange()" class="w-full p-1.5 border border-slate-300 rounded-md bg-white">
+            <option value="">전체 부서</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">자산상태</label>
+          <select id="filterStatus" onchange="handleFilterChange()" class="w-full p-1.5 border border-slate-300 rounded-md bg-white">
+            <option value="">전체 상태</option>
+            <option value="사용중(정상)">사용중(정상)</option>
+            <option value="수리필요">수리필요</option>
+            <option value="폐기">폐기</option>
+            <option value="보관중">보관중</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">재물조사 상태</label>
+          <select id="filterAuditResult" onchange="handleFilterChange()" class="w-full p-1.5 border border-slate-300 rounded-md bg-white">
+            <option value="">전체 (조사결과 무관)</option>
+            <option value="미조사">미조사 자산</option>
+            <option value="정상">정상 확인 자산</option>
+            <option value="위치불일치">위치불일치 자산</option>
+            <option value="수리필요">수리필요 자산</option>
+            <option value="미확인">미확인 자산</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">정렬 기준</label>
+          <select id="sortOrder" onchange="handleFilterChange()" class="w-full p-1.5 border border-slate-300 rounded-md bg-white font-medium">
+            <option value="code_asc">자산코드순 (오름차순)</option>
+            <option value="name_asc">자산명 가나다순</option>
+            <option value="audit_none_first">재물조사 이력 없는 순</option>
+            <option value="audit_oldest">최근 조사일 오래된 순</option>
+            <option value="audit_newest">최근 조사일 최신순</option>
+            <option value="amount_desc">자산금액 높은 순</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- View Mode Switcher -->
+    <div class="flex items-center justify-between pb-1">
+      <div class="flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200">
+        <button id="btn-view-table" onclick="switchView('table')" class="px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 bg-white text-blue-700 shadow-xs">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+          대장 목록 뷰
+        </button>
+        <button id="btn-view-map" onclick="switchView('map')" class="px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+          시설 위치 지도 뷰
+        </button>
+      </div>
+      <span class="text-xs text-slate-500" id="viewModeNotice">전체 자산 상세 목록 및 13개 컬럼 전산 대장</span>
+    </div>
+
+    <!-- 1. Table View -->
+    <section id="tableViewSection" class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+        <div class="text-slate-600 font-medium">
+          조회 결과: <strong id="filterCount" class="text-blue-700 tabular-nums">0</strong>건 / 전체 자산: <span id="totalCount" class="tabular-nums">0</span>건
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-slate-500" id="currentSessionLabel">회차: 2026년 상반기 정기 재물조사</span>
+          <button onclick="openSessionModal()" class="text-blue-600 hover:underline font-semibold">회차 관리</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+              <th class="py-3 px-4 w-12 text-center">선택</th>
+              <th class="py-3 px-4">자산코드</th>
+              <th class="py-3 px-4 min-w-[200px]">자산명</th>
+              <th class="py-3 px-4">자산분류</th>
+              <th class="py-3 px-4 text-center">수량</th>
+              <th class="py-3 px-4">자산위치</th>
+              <th class="py-3 px-4">운영부서</th>
+              <th class="py-3 px-4 text-center">자산상태</th>
+              <th class="py-3 px-4">최근 재물조사일</th>
+              <th class="py-3 px-4 text-right">관리 작업</th>
+            </tr>
+          </thead>
+          <tbody id="assetTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="hidden py-16 text-center text-slate-400">
+        <p class="text-sm font-semibold text-slate-600">검색 조건과 일치하는 비품이 없습니다.</p>
+        <p class="text-xs text-slate-400 mt-1">필터를 초기화하거나 신규 비품을 등록해 보세요.</p>
+      </div>
+    </section>
+
+    <!-- 2. Location Map View -->
+    <section id="mapViewSection" class="hidden space-y-6">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+            사회복지관 층별·위치별 비품 배치 지도 뷰
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">시설 내 실별/구역별 비품 수량 카운트와 실사 현황을 시각적으로 확인합니다.</p>
+        </div>
+        <div id="floorTabButtons" class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0"></div>
+      </div>
+
+      <div id="locationCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+      <div id="locationDetailBox" class="bg-white rounded-xl border border-blue-200 shadow-sm overflow-hidden hidden"></div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-6 mt-12 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p>© 2026 사회복지관 비품·자산 관리 시스템 · 보건복지부 재무회계규칙 제42조 준수</p>
+      <div class="flex items-center gap-4 text-slate-600">
+        <span>표준 13개 컬럼 전산 호환 보증</span>
+        <span>·</span>
+        <span>브라우저 IndexedDB 영구 저장</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="modalsRoot"></div>
+
+  <script>
+    const LEGACY_13_COLUMNS = [
+      '자산분류', '자산코드', '자산명', '취득일자', '취득수량', '현재수량',
+      '자산금액', '감가상각충당금', '잔존가액', '자산상태', '자산위치', '운영부서', '용도'
+    ];
+
+    const DB_NAME = 'SocialWelfareAssetDB';
+    const DB_VERSION = 2;
+
+    let db;
+    let assets = [];
+    let auditSessions = [];
+    let activeSession = null;
+    let auditRecords = [];
+    let moveRecords = [];
+    let disposalRecords = [];
+    let selectedCodes = new Set();
+    let html5QrCode = null;
+
+    let currentView = 'table';
+    let selectedMapFloor = '전체';
+    let activeMapLocation = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('assets')) d.createObjectStore('assets', { keyPath: '자산코드' });
+          if (!d.objectStoreNames.contains('audit_sessions')) d.createObjectStore('audit_sessions', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('audit_records')) {
+            const s = d.createObjectStore('audit_records', { keyPath: 'id' });
+            s.createIndex('assetCode', 'assetCode', { unique: false });
+            s.createIndex('sessionId', 'sessionId', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('move_records')) {
+            const s = d.createObjectStore('move_records', { keyPath: 'id' });
+            s.createIndex('assetCode', 'assetCode', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('disposal_records')) {
+            const s = d.createObjectStore('disposal_records', { keyPath: 'id' });
+            s.createIndex('assetCode', 'assetCode', { unique: false });
+          }
+        };
+        req.onsuccess = () => {
+          db = req.result;
+          resolve(db);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadData() {
+      if (!db) await initDB();
+
+      assets = await new Promise((res) => {
+        const tx = db.transaction('assets', 'readonly');
+        const req = tx.objectStore('assets').getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => res([]);
+      });
+
+      auditSessions = await new Promise((res) => {
+        const tx = db.transaction('audit_sessions', 'readonly');
+        const req = tx.objectStore('audit_sessions').getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => res([]);
+      });
+
+      if (auditSessions.length === 0) {
+        activeSession = {
+          id: 'session-2026-1',
+          name: '2026년 상반기 정기 재물조사',
+          startDate: '2026-03-01',
+          endDate: '2026-03-31',
+          status: 'active',
+          notes: '사회복지시설 재무회계규칙 제42조에 따른 상반기 정기 자산 실사',
+          createdAt: new Date().toISOString()
+        };
+        const tx = db.transaction('audit_sessions', 'readwrite');
+        tx.objectStore('audit_sessions').put(activeSession);
+        auditSessions = [activeSession];
+      } else {
+        activeSession = auditSessions.find(s => s.status === 'active') || auditSessions[0];
+      }
+
+      auditRecords = await new Promise((res) => {
+        const tx = db.transaction('audit_records', 'readonly');
+        const req = tx.objectStore('audit_records').getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => res([]);
+      });
+
+      if (assets.length === 0) {
+        await seedSampleData();
+        return;
+      }
+
+      populateFilterDropdowns();
+      renderKPIs();
+      if (currentView === 'table') renderTable();
+      else renderMapView();
+    }
+
+    async function saveAsset(asset) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('assets', 'readwrite');
+        tx.objectStore('assets').put(asset);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    async function saveAuditRecord(record, updatedAsset) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction(['audit_records', 'assets'], 'readwrite');
+        tx.objectStore('audit_records').put(record);
+        if (updatedAsset) tx.objectStore('assets').put(updatedAsset);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    async function saveMoveRecord(record, updatedAsset) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction(['move_records', 'assets'], 'readwrite');
+        tx.objectStore('move_records').put(record);
+        tx.objectStore('assets').put(updatedAsset);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    async function saveDisposalRecord(record, updatedAsset) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction(['disposal_records', 'assets'], 'readwrite');
+        tx.objectStore('disposal_records').put(record);
+        tx.objectStore('assets').put(updatedAsset);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    async function seedSampleData() {
+      const sampleItems = [
+        { 자산분류: '의료/재활기기', 자산코드: 'WEL-MED-2023-001', 자산명: '수동 휠체어 (알루미늄 경량형)', 취득일자: '2023-03-15', 취득수량: 5, 현재수량: 5, 자산금액: 1750000, 감가상각충당금: 580000, 잔존가액: 1170000, 자산상태: '사용중(정상)', 자산위치: '1층 주간보호실', 운영부서: '서비스제공팀', 용도: '어르신 이동 지원 및 대여용', 최근재물조사일: '2026-03-10', 최근재물조사결과: '정상', isSample: true },
+        { 자산분류: '전산장비', 자산코드: 'WEL-COM-2022-014', 자산명: '행정업무용 고성능 복합기 (컬러 레이저)', 취득일자: '2022-07-20', 취득수량: 1, 현재수량: 1, 자산금액: 3200000, 감가상각충당금: 1920000, 잔존가액: 1280000, 자산상태: '사용중(정상)', 자산위치: '2층 통합사무실', 운영부서: '총무행정팀', 용도: '기관 공문서 및 사업보고서 출력용', 최근재물조사일: '2026-03-10', 최근재물조사결과: '정상', isSample: true },
+        { 자산분류: '프로그램비품', 자산코드: 'WEL-PRG-2024-008', 자산명: '4K 초단초점 빔프로젝터 & 전동 스크린', 취득일자: '2024-01-10', 취득수량: 1, 현재수량: 1, 자산금액: 2450000, 감가상각충당금: 490000, 잔존가액: 1960000, 자산상태: '사용중(정상)', 자산위치: '3층 다목적 프로그램실 1', 운영부서: '지역조직화팀', 용도: '주민역량강화 교육 및 영화상영 프로그램', 최근재물조사일: '2026-03-11', 최근재물조사결과: '정상', isSample: true },
+        { 자산분류: '의료/재활기기', 자산코드: 'WEL-MED-2021-003', 자산명: '간섭파 물리치료기 (ICT 4채널)', 취득일자: '2021-09-01', 취득수량: 1, 현재수량: 1, 자산금액: 4800000, 감가상각충당금: 3600000, 잔존가액: 1200000, 자산상태: '수리필요', 자산위치: '3층 물리치료실', 운영부서: '서비스제공팀', 용도: '이용자 관절 및 통증 완화 재활치료', 최근재물조사일: '2026-03-12', 최근재물조사결과: '수리필요', isSample: true },
+        { 자산분류: '사무용가구', 자산코드: 'WEL-FUR-2023-019', 자산명: '회의용 대형 모듈형 테이블 (10인용)', 취득일자: '2023-11-05', 취득수량: 1, 현재수량: 1, 자산금액: 1200000, 감가상각충당금: 240000, 잔존가액: 960000, 자산상태: '사용중(정상)', 자산위치: '2층 소회의실', 운영부서: '사례관리팀', 용도: '민관협력 통합사례회의 및 상담용', 최근재물조사일: '2026-03-10', 최근재물조사결과: '위치불일치', isSample: true },
+        { 자산분류: '주방/조리기기', 자산코드: 'WEL-KIT-2020-002', 자산명: '경로식당 대형 자외선 식기소독장', 취득일자: '2020-05-18', 취득수량: 2, 현재수량: 2, 자산금액: 2800000, 감가상각충당금: 2520000, 잔존가액: 280000, 자산상태: '사용중(정상)', 자산위치: '지하 1층 경로식당', 운영부서: '재가복지팀', 용도: '급식용 식기 위생 소독', 최근재물조사일: '2026-03-10', 최근재물조사결과: '정상', isSample: true },
+        { 자산분류: '차량/운송기구', 자산코드: 'WEL-CAR-2019-001', 자산명: '이동목욕차량 휠체어 전동 유압리프트', 취득일자: '2019-04-20', 취득수량: 1, 현재수량: 1, 자산금액: 5500000, 감가상각충당금: 5200000, 잔존가액: 300000, 자산상태: '사용중(정상)', 자산위치: '지상 주차장 (복지차량 1호)', 운영부서: '재가복지팀', 용도: '방문목욕 비품', 최근재물조사일: null, 최근재물조사결과: null, isSample: true },
+        { 자산분류: '일반비품', 자산코드: 'WEL-GEN-2022-005', 자산명: '헤파필터 대용량 공기청정기', 취득일자: '2022-03-02', 취득수량: 4, 현재수량: 4, 자산금액: 1600000, 감가상각충당금: 960000, 잔존가액: 640000, 자산상태: '사용중(정상)', 자산위치: '1층 열린주민카페', 운영부서: '지역조직화팀', 용도: '실내 공기질 정화', 최근재물조사일: null, 최근재물조사결과: null, isSample: true },
+        { 자산분류: '프로그램비품', 자산코드: 'WEL-PRG-2018-002', 자산명: '구형 앰프 및 유선 마이크 세트', 취득일자: '2018-02-14', 취득수량: 1, 현재수량: 1, 자산금액: 950000, 감가상각충당금: 950000, 잔존가액: 0, 자산상태: '폐기', 자산위치: '지하 1층 창고', 운영부서: '총무행정팀', 용도: '행사용 (내구연한 만료)', 최근재물조사일: '2025-11-20', 최근재물조사결과: '정상', isSample: true }
+      ];
+
+      const tx = db.transaction(['assets', 'audit_records'], 'readwrite');
+      sampleItems.forEach(item => tx.objectStore('assets').put(item));
+      tx.oncomplete = async () => {
+        await loadData();
+      };
+    }
+
+    async function toggleSampleData() {
+      const hasSample = assets.some(a => a.isSample);
+      if (hasSample) {
+        if (!confirm('샘플 데이터를 삭제하시겠습니까?')) return;
+        const tx = db.transaction('assets', 'readwrite');
+        const store = tx.objectStore('assets');
+        assets.filter(a => a.isSample).forEach(a => store.delete(a.자산코드));
+        tx.oncomplete = async () => { await loadData(); };
+      } else {
+        await seedSampleData();
+      }
+    }
+
+    function switchView(view) {
+      currentView = view;
+      const tableSection = document.getElementById('tableViewSection');
+      const mapSection = document.getElementById('mapViewSection');
+      const btnTable = document.getElementById('btn-view-table');
+      const btnMap = document.getElementById('btn-view-map');
+      const navTable = document.getElementById('nav-btn-table');
+      const navMap = document.getElementById('nav-btn-map');
+      const notice = document.getElementById('viewModeNotice');
+
+      if (view === 'map') {
+        tableSection.classList.add('hidden');
+        mapSection.classList.remove('hidden');
+
+        btnMap.className = 'px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 bg-white text-blue-700 shadow-xs';
+        btnTable.className = 'px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+
+        if (navMap) navMap.className = 'text-blue-600 font-semibold hover:text-blue-700 transition whitespace-nowrap flex items-center gap-1.5';
+        if (navTable) navTable.className = 'text-slate-600 hover:text-blue-600 transition whitespace-nowrap';
+        if (notice) notice.innerText = '시설 층별·구역별 배치 현황 및 비품 수량 카운트';
+
+        renderMapView();
+      } else {
+        mapSection.classList.add('hidden');
+        tableSection.classList.remove('hidden');
+
+        btnTable.className = 'px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 bg-white text-blue-700 shadow-xs';
+        btnMap.className = 'px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+
+        if (navTable) navTable.className = 'text-blue-600 font-semibold hover:text-blue-700 transition whitespace-nowrap';
+        if (navMap) navMap.className = 'text-slate-600 hover:text-blue-600 transition whitespace-nowrap flex items-center gap-1.5';
+        if (notice) notice.innerText = '전체 자산 상세 목록 및 13개 컬럼 전산 대장';
+
+        renderTable();
+      }
+    }
+
+    function getFloorName(loc) {
+      const l = loc.trim();
+      if (l.startsWith('지하') || l.includes('B1')) return '지하 1층';
+      if (l.startsWith('1층') || l.includes('1F')) return '1층';
+      if (l.startsWith('2층') || l.includes('2F')) return '2층';
+      if (l.startsWith('3층') || l.includes('3F')) return '3층';
+      if (l.startsWith('4층') || l.includes('4F')) return '4층';
+      if (l.includes('주차장') || l.includes('야외') || l.includes('차량')) return '옥외 / 주차장';
+      return '기타 구역';
+    }
+
+    function getLocationGroups() {
+      const filtered = getFilteredAssets();
+      const map = new Map();
+
+      filtered.forEach(a => {
+        const loc = a.자산위치.trim() || '미지정';
+        if (!map.has(loc)) map.set(loc, []);
+        map.get(loc).push(a);
+      });
+
+      const groups = [];
+      const floorOrder = ['4층', '3층', '2층', '1층', '지하 1층', '옥외 / 주차장', '기타 구역'];
+
+      map.forEach((items, loc) => {
+        const floor = getFloorName(loc);
+        let normal = 0, repair = 0, mismatch = 0, uninspected = 0, disposed = 0, totalQty = 0;
+
+        items.forEach(it => {
+          totalQty += it.현재수량;
+          if (it.자산상태 === '폐기') disposed++;
+          else if (it.자산상태 === '수리필요') repair++;
+          else normal++;
+
+          if (!it.최근재물조사일 || it.최근재물조사결과 === '미조사') uninspected++;
+          else if (it.최근재물조사결과 === '위치불일치') mismatch++;
+        });
+
+        groups.push({
+          locationName: loc,
+          floor,
+          items,
+          totalCount: items.length,
+          totalQuantity: totalQty,
+          normal,
+          repair,
+          mismatch,
+          uninspected,
+          disposed
+        });
+      });
+
+      groups.sort((a, b) => {
+        const fA = floorOrder.indexOf(a.floor);
+        const fB = floorOrder.indexOf(b.floor);
+        if (fA !== fB) return fA - fB;
+        return a.locationName.localeCompare(b.locationName, 'ko');
+      });
+
+      return groups;
+    }
+
+    function renderMapView() {
+      const groups = getLocationGroups();
+      const floorTabsContainer = document.getElementById('floorTabButtons');
+      const cardsGrid = document.getElementById('locationCardsGrid');
+      const detailBox = document.getElementById('locationDetailBox');
+
+      if (!floorTabsContainer || !cardsGrid) return;
+
+      const floors = Array.from(new Set(groups.map(g => g.floor)));
+      floorTabsContainer.innerHTML = `
+        <button onclick="setMapFloor('전체')" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition whitespace-nowrap ${selectedMapFloor === '전체' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+          전체 구역 (${groups.length}개 위치)
+        </button>
+        ${floors.map(f => {
+          const count = groups.filter(g => g.floor === f).reduce((acc, g) => acc + g.totalCount, 0);
+          return `
+            <button onclick="setMapFloor('${f}')" class="px-3 py-1.5 text-xs font-medium rounded-lg transition whitespace-nowrap flex items-center gap-1 ${selectedMapFloor === f ? 'bg-blue-600 text-white font-semibold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              <span>${f}</span>
+              <span class="text-[10px] opacity-75 tabular-nums">(${count})</span>
+            </button>
+          `;
+        }).join('')}
+      `;
+
+      const displayed = selectedMapFloor === '전체' ? groups : groups.filter(g => g.floor === selectedMapFloor);
+
+      if (displayed.length === 0) {
+        cardsGrid.innerHTML = `
+          <div class="col-span-full py-12 text-center text-slate-400 bg-white rounded-xl border border-slate-200">
+            <p class="text-sm font-semibold text-slate-600">이 구역에 등록된 비품이 없습니다.</p>
+          </div>
+        `;
+        detailBox.classList.add('hidden');
+        return;
+      }
+
+      if (!activeMapLocation && displayed.length > 0) {
+        activeMapLocation = displayed[0].locationName;
+      }
+
+      cardsGrid.innerHTML = displayed.map(g => {
+        const isSelected = activeMapLocation === g.locationName;
+        return `
+          <div onclick="selectMapLocation('${g.locationName}')" class="p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between bg-white ${isSelected ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-sm' : 'border-slate-200 hover:border-blue-300 hover:shadow-xs'}">
+            <div>
+              <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+                <span class="px-2 py-0.5 bg-slate-100 rounded text-[11px] font-medium text-slate-600">${g.floor}</span>
+                <div class="flex items-center gap-1 text-[11px]">
+                  ${g.mismatch > 0 ? `<span class="text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded font-semibold border border-amber-200">위치불일치 ${g.mismatch}</span>` : ''}
+                  ${g.repair > 0 ? `<span class="text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded font-semibold border border-rose-200">수리필요 ${g.repair}</span>` : ''}
+                </div>
+              </div>
+
+              <h3 class="text-base font-bold text-slate-900 leading-snug flex items-center gap-1.5 mt-1">
+                <svg class="w-4 h-4 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                ${g.locationName}
+              </h3>
+
+              <div class="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-100 flex items-center justify-between">
+                <div>
+                  <span class="text-[11px] text-slate-500 block">배치된 비품 품목</span>
+                  <strong class="text-lg font-bold text-slate-900 tabular-nums">${g.totalCount}</strong>
+                  <span class="text-xs text-slate-600 ml-0.5">종</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[11px] text-slate-500 block">총 비품 수량</span>
+                  <strong class="text-lg font-bold text-blue-700 tabular-nums">${g.totalQuantity}</strong>
+                  <span class="text-xs text-blue-700 ml-0.5">개</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 mt-3 text-center text-[11px]">
+                <div class="bg-emerald-50 p-1.5 rounded border border-emerald-100 text-emerald-800">
+                  <span class="block text-[10px] text-emerald-600">정상</span>
+                  <strong class="tabular-nums font-bold">${g.normal}</strong>
+                </div>
+                <div class="bg-indigo-50 p-1.5 rounded border border-indigo-100 text-indigo-800">
+                  <span class="block text-[10px] text-indigo-600">미조사</span>
+                  <strong class="tabular-nums font-bold">${g.uninspected}</strong>
+                </div>
+                <div class="bg-slate-100 p-1.5 rounded text-slate-700">
+                  <span class="block text-[10px] text-slate-500">폐기</span>
+                  <strong class="tabular-nums font-bold">${g.disposed}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <span>${isSelected ? '선택됨 · 아래 목록 표시' : '클릭하여 비품 목록 보기'}</span>
+              <svg class="w-4 h-4 text-slate-400 ${isSelected ? 'text-blue-600 rotate-90 transform' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const focusedGroup = groups.find(g => g.locationName === activeMapLocation);
+      if (focusedGroup && detailBox) {
+        detailBox.classList.remove('hidden');
+        detailBox.innerHTML = `
+          <div class="px-6 py-4 bg-blue-50/40 border-b border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800">${focusedGroup.floor}</span>
+                <h3 class="text-base font-bold text-slate-900">${focusedGroup.locationName} 비품 목록 (총 ${focusedGroup.totalCount}종 / ${focusedGroup.totalQuantity}개)</h3>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">이 위치에 등록된 비품을 직접 확인하고 즉시 재물조사 또는 이동 처리할 수 있습니다.</p>
+            </div>
+            <button onclick="openAssetFormModal('', '', '${focusedGroup.locationName}')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-xs whitespace-nowrap self-start sm:self-auto">
+              + 이 위치에 새 비품 등록
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider">
+                  <th class="py-2.5 px-4">자산코드</th>
+                  <th class="py-2.5 px-4 min-w-[180px]">자산명</th>
+                  <th class="py-2.5 px-4">자산분류</th>
+                  <th class="py-2.5 px-4 text-center">수량</th>
+                  <th class="py-2.5 px-4">운영부서</th>
+                  <th class="py-2.5 px-4 text-center">상태</th>
+                  <th class="py-2.5 px-4">최근 재물조사일</th>
+                  <th class="py-2.5 px-4 text-right">작업</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${focusedGroup.items.map(a => {
+                  const isDisposed = a.자산상태 === '폐기';
+                  const isRepair = a.자산상태 === '수리필요';
+                  const badgeClass = isDisposed ? 'bg-rose-100 text-rose-800' : isRepair ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+                  return `
+                    <tr class="hover:bg-slate-50/75 transition">
+                      <td class="py-2.5 px-4 font-mono font-medium text-slate-800">${a.자산코드}</td>
+                      <td class="py-2.5 px-4">
+                        <button onclick="openAssetDetailModal('${a.자산코드}')" class="font-semibold text-blue-600 hover:underline text-left">${a.자산명}</button>
+                      </td>
+                      <td class="py-2.5 px-4 text-slate-600">${a.자산분류}</td>
+                      <td class="py-2.5 px-4 text-center tabular-nums font-semibold">${a.현재수량}개</td>
+                      <td class="py-2.5 px-4 text-slate-700">${a.운영부서}</td>
+                      <td class="py-2.5 px-4 text-center">
+                        <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded ${badgeClass}">${a.자산상태}</span>
+                      </td>
+                      <td class="py-2.5 px-4 tabular-nums text-slate-600">
+                        ${a.최근재물조사일 ? `${a.최근재물조사일} <span class="text-[10px] px-1 py-0.2 bg-blue-50 text-blue-700 rounded">${a.최근재물조사결과||''}</span>` : '<span class="text-slate-400">미조사</span>'}
+                      </td>
+                      <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-1">
+                          <button onclick="openAssetDetailModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded">상세</button>
+                          <button onclick="openMoveModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded">이동</button>
+                          <button onclick="openDirectAuditModal('${a.자산코드}')" class="px-2.5 py-1 text-[11px] bg-blue-600 text-white hover:bg-blue-700 rounded font-medium shadow-2xs">재물조사</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function setMapFloor(floor) {
+      selectedMapFloor = floor;
+      renderMapView();
+    }
+
+    function selectMapLocation(loc) {
+      activeMapLocation = loc;
+      renderMapView();
+    }
+
+    function getFilteredAssets() {
+      const q = document.getElementById('searchInput')?.value.toLowerCase().trim() || '';
+      const cat = document.getElementById('filterCategory')?.value || '';
+      const loc = document.getElementById('filterLocation')?.value || '';
+      const dept = document.getElementById('filterDepartment')?.value || '';
+      const status = document.getElementById('filterStatus')?.value || '';
+      const auditRes = document.getElementById('filterAuditResult')?.value || '';
+      const sort = document.getElementById('sortOrder')?.value || 'code_asc';
+
+      let filtered = assets.filter(a => {
+        if (q) {
+          const match = a.자산명.toLowerCase().includes(q) ||
+            a.자산코드.toLowerCase().includes(q) ||
+            a.자산위치.toLowerCase().includes(q) ||
+            a.운영부서.toLowerCase().includes(q) ||
+            a.자산분류.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        if (cat && a.자산분류 !== cat) return false;
+        if (loc && a.자산위치 !== loc) return false;
+        if (dept && a.운영부서 !== dept) return false;
+        if (status && a.자산상태 !== status) return false;
+        if (auditRes) {
+          if (auditRes === '미조사') {
+            if (a.최근재물조사결과 && a.최근재물조사결과 !== '미조사') return false;
+          } else {
+            if (a.최근재물조사결과 !== auditRes) return false;
+          }
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sort === 'name_asc') return a.자산명.localeCompare(b.자산명, 'ko');
+        if (sort === 'code_asc') return a.자산코드.localeCompare(b.자산코드);
+        if (sort === 'amount_desc') return b.자산금액 - a.자산금액;
+        if (sort === 'audit_none_first') {
+          if (!a.최근재물조사일 && b.최근재물조사일) return -1;
+          if (a.최근재물조사일 && !b.최근재물조사일) return 1;
+          return a.자산코드.localeCompare(b.자산코드);
+        }
+        if (sort === 'audit_oldest') return (a.최근재물조사일 || '9999').localeCompare(b.최근재물조사일 || '9999');
+        if (sort === 'audit_newest') return (b.최근재물조사일 || '').localeCompare(a.최근재물조사일 || '');
+        return 0;
+      });
+
+      return filtered;
+    }
+
+    function handleSearchChange() {
+      if (currentView === 'table') renderTable();
+      else renderMapView();
+    }
+
+    function handleFilterChange() {
+      if (currentView === 'table') renderTable();
+      else renderMapView();
+    }
+
+    function resetFilters() {
+      if (document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
+      if (document.getElementById('filterCategory')) document.getElementById('filterCategory').value = '';
+      if (document.getElementById('filterLocation')) document.getElementById('filterLocation').value = '';
+      if (document.getElementById('filterDepartment')) document.getElementById('filterDepartment').value = '';
+      if (document.getElementById('filterStatus')) document.getElementById('filterStatus').value = '';
+      if (document.getElementById('filterAuditResult')) document.getElementById('filterAuditResult').value = '';
+      if (currentView === 'table') renderTable();
+      else renderMapView();
+    }
+
+    function filterByKpi(type) {
+      resetFilters();
+      if (type === 'normal') document.getElementById('filterStatus').value = '사용중(정상)';
+      if (type === 'repair') document.getElementById('filterStatus').value = '수리필요';
+      if (type === 'disposed') document.getElementById('filterStatus').value = '폐기';
+      if (type === 'uninspected') document.getElementById('filterAuditResult').value = '미조사';
+      if (type === 'mismatch') document.getElementById('filterAuditResult').value = '위치불일치';
+      if (type === 'unconfirmed') document.getElementById('filterAuditResult').value = '미확인';
+      if (currentView === 'table') renderTable();
+      else renderMapView();
+    }
+
+    function renderKPIs() {
+      const container = document.getElementById('kpi-grid');
+      if (!container) return;
+
+      const total = assets.length;
+      let normal = 0, repair = 0, disposed = 0, audited = 0, uninspected = 0, mismatch = 0, unconfirmed = 0;
+
+      assets.forEach(a => {
+        if (a.자산상태 === '폐기') disposed++;
+        else if (a.자산상태 === '수리필요') repair++;
+        else normal++;
+
+        if (a.최근재물조사일) audited++;
+        else uninspected++;
+
+        if (a.최근재물조사결과 === '위치불일치') mismatch++;
+        if (a.최근재물조사결과 === '미확인') unconfirmed++;
+      });
+
+      const cards = [
+        { label: '전체 등록 자산', val: total, action: 'all' },
+        { label: '정상 자산', val: normal, action: 'normal' },
+        { label: '수리필요 자산', val: repair, action: 'repair' },
+        { label: '폐기 자산', val: disposed, action: 'disposed' },
+        { label: '조사 완료 자산', val: audited, action: 'audited' },
+        { label: '미조사 자산', val: uninspected, action: 'uninspected' },
+        { label: '위치불일치', val: mismatch, action: 'mismatch' },
+        { label: '미확인 자산', val: unconfirmed, action: 'unconfirmed' },
+      ];
+
+      container.innerHTML = cards.map(c => `
+        <button onclick="filterByKpi('${c.action}')" class="p-3 bg-white rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-xs transition text-left flex flex-col justify-between">
+          <span class="text-[11px] font-medium text-slate-500 truncate w-full">${c.label}</span>
+          <span class="text-xl font-bold text-slate-900 mt-1 tabular-nums">${c.val}</span>
+        </button>
+      `).join('');
+    }
+
+    function populateFilterDropdowns() {
+      const catSelect = document.getElementById('filterCategory');
+      const locSelect = document.getElementById('filterLocation');
+      const deptSelect = document.getElementById('filterDepartment');
+
+      if (!catSelect || !locSelect || !deptSelect) return;
+
+      const cats = Array.from(new Set(assets.map(a => a.자산분류).filter(Boolean)));
+      const locs = Array.from(new Set(assets.map(a => a.자산위치).filter(Boolean)));
+      const depts = Array.from(new Set(assets.map(a => a.운영부서).filter(Boolean)));
+
+      catSelect.innerHTML = '<option value="">전체 분류</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      locSelect.innerHTML = '<option value="">전체 위치</option>' + locs.map(l => `<option value="${l}">${l}</option>`).join('');
+      deptSelect.innerHTML = '<option value="">전체 부서</option>' + depts.map(d => `<option value="${d}">${d}</option>`).join('');
+    }
+
+    function renderTable() {
+      const list = getFilteredAssets();
+      const tbody = document.getElementById('assetTableBody');
+      const emptyState = document.getElementById('emptyState');
+      const filterCount = document.getElementById('filterCount');
+      const totalCount = document.getElementById('totalCount');
+
+      if (filterCount) filterCount.innerText = list.length;
+      if (totalCount) totalCount.innerText = assets.length;
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = list.map(a => {
+        const isDisposed = a.자산상태 === '폐기';
+        const isRepair = a.자산상태 === '수리필요';
+        const statusBadge = isDisposed
+          ? 'bg-rose-100 text-rose-800'
+          : isRepair
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-emerald-100 text-emerald-800';
+
+        const auditDisplay = a.최근재물조사일
+          ? `<span>${a.최근재물조사일}</span> ${a.최근재물조사결과 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">${a.최근재물조사결과}</span>` : ''}`
+          : `<span class="text-slate-400">재물조사 이력 없음</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+            <td class="py-3 px-4 text-center">
+              <input type="checkbox" onchange="toggleSelectCode('${a.자산코드}')" ${selectedCodes.has(a.자산코드) ? 'checked' : ''} class="rounded text-blue-600 focus:ring-blue-500">
+            </td>
+            <td class="py-3 px-4 font-mono font-medium text-slate-900">${a.자산코드}</td>
+            <td class="py-3 px-4">
+              <button onclick="openAssetDetailModal('${a.자산코드}')" class="text-left font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+                ${a.자산명}
+              </button>
+              ${a.isSample ? '<span class="ml-1.5 text-[10px] bg-slate-100 text-slate-500 px-1 py-0.5 rounded">샘플</span>' : ''}
+            </td>
+            <td class="py-3 px-4 text-slate-600">${a.자산분류}</td>
+            <td class="py-3 px-4 text-center tabular-nums font-medium">${a.현재수량}</td>
+            <td class="py-3 px-4 text-slate-700">${a.자산위치}</td>
+            <td class="py-3 px-4 text-slate-700">${a.운영부서}</td>
+            <td class="py-3 px-4 text-center">
+              <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded ${statusBadge}">
+                ${a.자산상태}
+              </span>
+            </td>
+            <td class="py-3 px-4 tabular-nums text-slate-600">${auditDisplay}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <div class="flex items-center justify-end gap-1">
+                <button onclick="openAssetDetailModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded transition font-medium">상세보기</button>
+                <button onclick="printSingleAssetQr('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 rounded transition font-medium">QR</button>
+                <button onclick="openAssetFormModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded transition font-medium">수정</button>
+                <button onclick="openMoveModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded transition font-medium">이동</button>
+                ${!isDisposed
+                  ? `<button onclick="openDisposalModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded transition font-medium">폐기</button>`
+                  : `<button onclick="openDisposalModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 rounded transition font-medium">복구</button>`
+                }
+                <button onclick="openDirectAuditModal('${a.자산코드}')" class="px-2 py-1 text-[11px] bg-blue-600 text-white hover:bg-blue-700 rounded transition font-medium shadow-2xs">재물조사</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleSelectCode(code) {
+      if (selectedCodes.has(code)) selectedCodes.delete(code);
+      else selectedCodes.add(code);
+    }
+
+    function exportCurrentAssetsExcel() {
+      const list = getFilteredAssets();
+      if (list.length === 0) {
+        alert('내보낼 자산 데이터가 없습니다.');
+        return;
+      }
+      const rows = list.map(a => {
+        const r = {};
+        LEGACY_13_COLUMNS.forEach(col => { r[col] = a[col] ?? ''; });
+        return r;
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows, { header: [...LEGACY_13_COLUMNS] });
+      XLSX.utils.book_append_sheet(wb, ws, '자산대장');
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `사회복지관_비품대장_${today}.xlsx`);
+    }
+
+    const FIXED_ASSET_30_COLUMNS = [
+      '자산코드', '자산명', '자산분류', '취득일자', '감가상각방법',
+      '취득단가', '취득수량', '취득구분', '내용연수', '취득사유',
+      '품목', '용도', '단위', '위치', '모델명',
+      '모델번호', '규격명', '구매사업체명', '제조사업체명', '제조번호',
+      '관리부서', '운영부서', '운영담당자(정)', '운영담당자(부)', '소재지명',
+      '토지번호', '구조명', '면적', '비고', '등기일자'
+    ];
+
+    function exportFixedAsset30Excel() {
+      const list = getFilteredAssets();
+      if (list.length === 0) {
+        alert('내보낼 비품 데이터가 없습니다.');
+        return;
+      }
+
+      const rows = list.map(a => {
+        const qty = a.현재수량 ?? a.취득수량 ?? 1;
+        const totalAmount = a.자산금액 ?? 0;
+        const unitPrice = a.취득단가 ?? (qty > 0 && totalAmount > 0 ? Math.round(totalAmount / qty) : (totalAmount || ''));
+
+        return {
+          '자산코드': String(a.자산코드 || ''),
+          '자산명': a.자산명 || '',
+          '자산분류': a.자산분류 || '',
+          '취득일자': a.취득일자 || '',
+          '감가상각방법': a.감가상각방법 || '정액법',
+          '취득단가': unitPrice === '' ? '' : Number(unitPrice),
+          '취득수량': qty === '' ? '' : Number(qty),
+          '취득구분': a.취득구분 || '구입',
+          '내용연수': a.내용연수 ? Number(a.내용연수) : 5,
+          '취득사유': a.취득사유 || '업무용 비품 취득',
+          '품목': a.품목 || a.자산명 || '',
+          '용도': a.용도 || '사무 및 복지사업 운영용',
+          '단위': a.단위 || 'EA',
+          '위치': a.위치 || a.자산위치 || '',
+          '모델명': a.모델명 || '',
+          '모델번호': a.모델번호 || '',
+          '규격명': a.규격명 || '',
+          '구매사업체명': a.구매사업체명 || '',
+          '제조사업체명': a.제조사업체명 || '',
+          '제조번호': a.제조번호 || '',
+          '관리부서': a.관리부서 || a.운영부서 || '운영지원팀',
+          '운영부서': a.운영부서 || '',
+          '운영담당자(정)': a['운영담당자(정)'] || a.운영담당자정 || '',
+          '운영담당자(부)': a['운영담당자(부)'] || a.운영담당자부 || '',
+          '소재지명': a.소재지명 || '',
+          '토지번호': a.토지번호 || '',
+          '구조명': a.구조명 || '',
+          '면적': a.면적 ? Number(a.면적) : '',
+          '비고': a.비고 || (a.특이사항 ? `[실사특이사항] ${a.특이사항}` : ''),
+          '등기일자': a.등기일자 || ''
+        };
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows, { header: FIXED_ASSET_30_COLUMNS });
+
+      // Column widths
+      ws['!cols'] = [
+        { wch: 15 }, { wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 },
+        { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 18 },
+        { wch: 16 }, { wch: 20 }, { wch: 8 },  { wch: 16 }, { wch: 16 },
+        { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 14 },
+        { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 16 },
+        { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 25 }, { wch: 12 }
+      ];
+
+      // Sheet name strictly '고정자산일괄입력 양식'
+      XLSX.utils.book_append_sheet(wb, ws, '고정자산일괄입력 양식');
+
+      // File name format '고정자산일괄입력_YYYYMMDD.xlsx'
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const fileName = `고정자산일괄입력_${yyyy}${mm}${dd}.xlsx`;
+
+      XLSX.writeFile(wb, fileName);
+    }
+
+    function closeModal() {
+      if (html5QrCode && html5QrCode.isScanning) {
+        try { html5QrCode.stop(); } catch(e){}
+      }
+      document.getElementById('modalsRoot').innerHTML = '';
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } catch(e){}
+    }
+
+    function openScannerModal() {
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto flex flex-col">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+              <div class="flex items-center gap-2">
+                <h2 class="text-lg font-bold text-slate-900">QR / 바코드 현장 재물조사</h2>
+                <span class="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md font-medium border border-blue-200">
+                  회차: ${activeSession ? activeSession.name : '기본 회차'}
+                </span>
+              </div>
+              <button onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
+              <div>
+                <div id="qr-reader" class="w-full bg-slate-900 rounded-xl overflow-hidden min-h-[300px] border border-slate-700 flex items-center justify-center text-white"></div>
+                <div class="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs">
+                  <label class="block font-semibold text-slate-700 mb-1">수동 자산코드 입력</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="manualScanCode" placeholder="예: WEL-MED-2023-001" class="flex-1 px-3 py-1.5 border border-slate-300 rounded font-mono">
+                    <button onclick="handleManualSearch()" class="px-4 py-1.5 bg-slate-800 text-white rounded font-medium hover:bg-slate-700">검색</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="scannerResultArea" class="flex flex-col justify-center items-center text-center p-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
+                <p class="text-sm font-medium text-slate-600">바코드 또는 QR코드를 카메라에 비춰주세요</p>
+                <p class="text-xs text-slate-400 mt-1">스캔 즉시 자산 정보가 로드되며 실사 결과를 기록할 수 있습니다.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+
+      setTimeout(() => {
+        try {
+          html5QrCode = new Html5Qrcode("qr-reader");
+          html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 250, height: 250 } },
+            (decodedText) => {
+              playBeep();
+              handleAssetFound(decodedText.trim());
+            },
+            () => {}
+          ).catch(err => {
+            document.getElementById('qr-reader').innerHTML = `
+              <div class="p-4 text-center text-xs text-amber-300 leading-relaxed">
+                카메라를 시작할 수 없습니다.<br>HTTPS 또는 localhost 환경인지 확인해 주시고 브라우저 권한을 허용해 주세요.<br>아래 수동 바코드 입력을 통해 즉시 테스트할 수 있습니다.
+              </div>
+            `;
+          });
+        } catch(e) {
+          console.error(e);
+        }
+      }, 100);
+    }
+
+    function handleManualSearch() {
+      const code = document.getElementById('manualScanCode')?.value.trim();
+      if (!code) return;
+      handleAssetFound(code);
+    }
+
+    function handleAssetFound(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      const container = document.getElementById('scannerResultArea');
+      if (!container) return;
+
+      if (!asset) {
+        container.innerHTML = `
+          <div class="text-center p-4">
+            <h3 class="text-base font-bold text-amber-800">미등록 자산코드 감지</h3>
+            <p class="text-xs text-slate-600 mt-1">[${code}] 코드는 자산대장에 등록되어 있지 않습니다.</p>
+            <button onclick="closeModal(); openAssetFormModal('', '${code}');" class="mt-3 px-4 py-2 bg-amber-600 text-white rounded text-xs font-semibold">이 코드로 신규 등록</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="w-full text-left space-y-3">
+          <div class="border-b border-slate-100 pb-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-blue-600 font-semibold">${asset.자산분류}</span>
+              <span class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${asset.자산상태}</span>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mt-1">${asset.자산명}</h3>
+            <p class="text-xs font-mono text-slate-500">자산코드: ${asset.자산코드} · 전산위치: ${asset.자산위치} (${asset.운영부서})</p>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="button" onclick="closeModal(); openAssetFormModal('${asset.자산코드}')" class="text-xs text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-lg">
+              ✏️ 비품 정보 직접 수정 (13개 필드)
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-800 mb-1.5">재물조사 판정 결과 선택 *</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" onclick="setStandaloneScanResult('정상')" id="btnRes-정상" class="scan-res-btn py-2 text-xs font-bold rounded-lg border bg-blue-600 text-white border-blue-600">정상</button>
+              <button type="button" onclick="setStandaloneScanResult('위치불일치')" id="btnRes-위치불일치" class="scan-res-btn py-2 text-xs font-bold rounded-lg border bg-slate-50 text-slate-700 border-slate-200">위치불일치</button>
+              <button type="button" onclick="setStandaloneScanResult('수리필요')" id="btnRes-수리필요" class="scan-res-btn py-2 text-xs font-bold rounded-lg border bg-slate-50 text-slate-700 border-slate-200">수리필요</button>
+              <button type="button" onclick="setStandaloneScanResult('미확인')" id="btnRes-미확인" class="scan-res-btn py-2 text-xs font-bold rounded-lg border bg-slate-50 text-slate-700 border-slate-200">미확인</button>
+            </div>
+            <input type="hidden" id="scanAuditResult" value="정상">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">실제 확인된 위치</label>
+            <input type="text" id="scanActualLocation" value="${asset.자산위치}" placeholder="실제 발견된 위치 입력" class="w-full p-2 border border-slate-300 rounded-lg text-xs">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="block text-xs font-semibold text-slate-700">특이사항 및 조사 메모</label>
+              <span class="text-[10px] text-slate-400">아래 추천 문구 클릭 시 자동 추가</span>
+            </div>
+            <textarea id="scanMemo" rows="2" placeholder="현장 특이사항 기록" class="w-full p-2 border border-slate-300 rounded-lg text-xs"></textarea>
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <button type="button" onclick="appendScanMemo('외관 이상 없음')" class="text-[10px] bg-slate-100 hover:bg-blue-50 text-slate-700 px-2 py-0.5 rounded border">+ 외관 이상 없음</button>
+              <button type="button" onclick="appendScanMemo('의자 다리 파손, 수리 필요')" class="text-[10px] bg-slate-100 hover:bg-blue-50 text-slate-700 px-2 py-0.5 rounded border">+ 의자 다리 파손, 수리 필요</button>
+              <button type="button" onclick="appendScanMemo('등록된 위치는 301호이나 실제로는 302호에 있음')" class="text-[10px] bg-slate-100 hover:bg-blue-50 text-slate-700 px-2 py-0.5 rounded border">+ 위치 301호->302호</button>
+              <button type="button" onclick="appendScanMemo('모니터 전원이 켜지지 않음')" class="text-[10px] bg-slate-100 hover:bg-blue-50 text-slate-700 px-2 py-0.5 rounded border">+ 모니터 전원 불량</button>
+              <button type="button" onclick="appendScanMemo('구성품 일부 누락')" class="text-[10px] bg-slate-100 hover:bg-blue-50 text-slate-700 px-2 py-0.5 rounded border">+ 구성품 일부 누락</button>
+            </div>
+          </div>
+
+          <button onclick="commitScanAudit('${asset.자산코드}')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5">
+            ✓ 재물조사 완료 (결과 저장)
+          </button>
+        </div>
+      `;
+    }
+
+    function setStandaloneScanResult(res) {
+      document.getElementById('scanAuditResult').value = res;
+      document.querySelectorAll('.scan-res-btn').forEach(b => {
+        b.className = 'scan-res-btn py-2 text-xs font-bold rounded-lg border bg-slate-50 text-slate-700 border-slate-200';
+      });
+      const activeBtn = document.getElementById('btnRes-' + res);
+      if (activeBtn) {
+        if (res === '정상') activeBtn.className = 'scan-res-btn py-2 text-xs font-bold rounded-lg border bg-blue-600 text-white border-blue-600';
+        else if (res === '수리필요') activeBtn.className = 'scan-res-btn py-2 text-xs font-bold rounded-lg border bg-rose-600 text-white border-rose-600';
+        else if (res === '위치불일치') activeBtn.className = 'scan-res-btn py-2 text-xs font-bold rounded-lg border bg-amber-600 text-white border-amber-600';
+        else activeBtn.className = 'scan-res-btn py-2 text-xs font-bold rounded-lg border bg-slate-700 text-white border-slate-700';
+      }
+    }
+
+    function appendScanMemo(text) {
+      const area = document.getElementById('scanMemo');
+      if (!area) return;
+      if (!area.value.trim()) area.value = text;
+      else if (!area.value.includes(text)) area.value += ', ' + text;
+    }
+
+    async function commitScanAudit(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const res = document.getElementById('scanAuditResult')?.value || '정상';
+      const actualLoc = document.getElementById('scanActualLocation')?.value || asset.자산위치;
+      const memo = document.getElementById('scanMemo')?.value || '특이사항 없음';
+      const today = new Date().toISOString().slice(0, 10);
+
+      const record = {
+        id: 'audit-' + Date.now(),
+        assetCode: asset.자산코드,
+        sessionId: activeSession.id,
+        sessionName: activeSession.name,
+        auditDate: today,
+        auditTimestamp: new Date().toISOString(),
+        result: res,
+        registeredLocation: asset.자산위치,
+        actualLocation: actualLoc,
+        memo: memo,
+        isCompleted: true
+      };
+
+      asset.최근재물조사일 = today;
+      asset.최근재물조사결과 = res;
+
+      await saveAuditRecord(record, asset);
+      await loadData();
+
+      const container = document.getElementById('scannerResultArea');
+      if (container) {
+        container.innerHTML = `
+          <div class="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-left space-y-2">
+            <div class="flex items-center gap-2 text-emerald-800 font-bold text-sm">
+              <span class="w-6 h-6 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center text-xs">✓</span>
+              <span>재물조사 완료 (KST 등록됨)</span>
+            </div>
+            <div class="text-xs text-slate-700 space-y-1 bg-white p-3 rounded-lg border border-emerald-200">
+              <p><strong>비품명:</strong> ${asset.자산명} (${asset.자산코드})</p>
+              <p><strong>조사 완료일:</strong> ${today}</p>
+              <p><strong>판정 결과:</strong> <span class="font-bold text-emerald-700">${res}</span></p>
+              <p><strong>확인 위치:</strong> ${actualLoc}</p>
+              <p><strong>특이사항:</strong> ${memo}</p>
+            </div>
+            <button onclick="resetStandaloneScanner()" class="w-full mt-2 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center gap-1.5 transition">
+              📷 다음 비품 스캔 (연속 조사)
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function resetStandaloneScanner() {
+      const container = document.getElementById('scannerResultArea');
+      if (container) {
+        container.innerHTML = `
+          <div class="text-center p-6 text-slate-400">
+            <svg class="w-10 h-10 mx-auto text-slate-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+            <p class="text-xs font-semibold text-slate-600">카메라에 비품의 QR코드 또는 바코드를 비춰주세요</p>
+            <p class="text-[11px] text-slate-400 mt-1">인식 즉시 상세 정보 로드 및 결과 기록 화면으로 전환됩니다.</p>
+          </div>
+        `;
+      }
+    }
+
+    function openDirectAuditModal(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+              <h3 class="text-base font-bold text-slate-900">현장 재물조사 결과 등록</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-lg text-xs">
+              <span class="text-blue-600 font-semibold">${asset.자산코드}</span>
+              <p class="font-bold text-slate-900 text-sm">${asset.자산명}</p>
+              <p class="text-slate-500 mt-1">위치: ${asset.자산위치} · 부서: ${asset.운영부서}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">재물조사 판정 결과</label>
+              <select id="directAuditResult" class="w-full p-2 border border-slate-300 rounded text-xs bg-white">
+                <option value="정상">정상 (상태 양호, 위치 일치)</option>
+                <option value="위치불일치">위치불일치 (다른 장소에서 발견)</option>
+                <option value="수리필요">수리필요 (파손/고장)</option>
+                <option value="미확인">미확인 (현장 미확인)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">실제 확인된 위치</label>
+              <input type="text" id="directActualLoc" value="${asset.자산위치}" class="w-full p-2 border border-slate-300 rounded text-xs">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">조사 메모</label>
+              <input type="text" id="directMemo" placeholder="특이사항 기록" class="w-full p-2 border border-slate-300 rounded text-xs">
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t">
+              <button onclick="closeModal()" class="px-4 py-2 border rounded text-xs">취소</button>
+              <button onclick="commitDirectAudit('${asset.자산코드}')" class="px-4 py-2 bg-blue-600 text-white rounded text-xs font-semibold">재물조사 완료 (확인)</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+    }
+
+    async function commitDirectAudit(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const res = document.getElementById('directAuditResult').value;
+      const actualLoc = document.getElementById('directActualLoc').value;
+      const memo = document.getElementById('directMemo').value;
+      const today = new Date().toISOString().slice(0, 10);
+
+      const record = {
+        id: 'audit-' + Date.now(),
+        assetCode: asset.자산코드,
+        sessionId: activeSession.id,
+        sessionName: activeSession.name,
+        auditDate: today,
+        auditTimestamp: new Date().toISOString(),
+        result: res,
+        registeredLocation: asset.자산위치,
+        actualLocation: actualLoc,
+        memo: memo,
+        isCompleted: true
+      };
+
+      asset.최근재물조사일 = today;
+      asset.최근재물조사결과 = res;
+
+      await saveAuditRecord(record, asset);
+      closeModal();
+      await loadData();
+    }
+
+    function openAssetDetailModal(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div class="flex items-center justify-between border-b pb-3">
+              <div>
+                <span class="text-xs text-blue-600 font-semibold">${asset.자산분류} · ${asset.자산코드}</span>
+                <h2 class="text-xl font-bold text-slate-900">${asset.자산명}</h2>
+              </div>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+
+            <!-- QR Code Auto-Generated Card -->
+            <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 text-white p-4 rounded-xl flex items-center justify-between gap-4 border border-slate-700">
+              <div class="flex items-center gap-4">
+                <div class="bg-white p-1.5 rounded-lg shrink-0">
+                  <img id="detailQrImage" class="w-20 h-20 object-contain rounded" alt="QR" />
+                </div>
+                <div>
+                  <span class="text-[10px] font-bold text-blue-300 uppercase tracking-wider bg-blue-900/70 px-2 py-0.5 rounded border border-blue-400/30">고유 자산코드 자동 생성 QR</span>
+                  <h3 class="text-base font-bold text-white mt-1">[${asset.자산코드}] ${asset.자산명}</h3>
+                  <p class="text-xs text-slate-300 mt-0.5">스마트폰 카메라로 비추면 즉시 일치 판정되는 고해상도 QR 라벨입니다.</p>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2 shrink-0">
+                <button onclick="downloadAssetQrPng('${asset.자산코드}')" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-semibold">QR 다운로드 (PNG)</button>
+                <button onclick="printSingleAssetQr('${asset.자산코드}')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold">QR 라벨 인쇄</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div><span class="text-slate-400">1. 자산분류:</span> <p class="font-semibold text-slate-800">${asset.자산분류}</p></div>
+              <div><span class="text-slate-400">2. 자산코드:</span> <p class="font-mono font-semibold text-slate-900">${asset.자산코드}</p></div>
+              <div><span class="text-slate-400">3. 자산명:</span> <p class="font-semibold text-slate-900">${asset.자산명}</p></div>
+              <div><span class="text-slate-400">4. 취득일자:</span> <p class="tabular-nums font-semibold text-slate-800">${asset.취득일자 || '-'}</p></div>
+              <div><span class="text-slate-400">5. 취득수량:</span> <p class="tabular-nums font-semibold text-slate-800">${asset.취득수량}</p></div>
+              <div><span class="text-slate-400">6. 현재수량:</span> <p class="tabular-nums font-semibold text-slate-800">${asset.현재수량}</p></div>
+              <div><span class="text-slate-400">7. 자산금액:</span> <p class="tabular-nums font-semibold text-slate-900">${(asset.자산금액||0).toLocaleString()}원</p></div>
+              <div><span class="text-slate-400">8. 감가상각충당금:</span> <p class="tabular-nums font-semibold text-slate-800">${(asset.감가상각충당금||0).toLocaleString()}원</p></div>
+              <div><span class="text-slate-400">9. 잔존가액:</span> <p class="tabular-nums font-semibold text-blue-700">${(asset.잔존가액||0).toLocaleString()}원</p></div>
+              <div><span class="text-slate-400">10. 자산상태:</span> <p class="font-semibold text-slate-800">${asset.자산상태}</p></div>
+              <div><span class="text-slate-400">11. 자산위치:</span> <p class="font-semibold text-slate-800">${asset.자산위치}</p></div>
+              <div><span class="text-slate-400">12. 운영부서:</span> <p class="font-semibold text-slate-800">${asset.운영부서}</p></div>
+              <div class="col-span-2 md:col-span-3"><span class="text-slate-400">13. 용도:</span> <p class="text-slate-700">${asset.용도 || '미지정'}</p></div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t">
+              <button onclick="downloadAssetQrPng('${asset.자산코드}')" class="px-3 py-1.5 border border-slate-300 rounded text-xs font-semibold">QR PNG 다운로드</button>
+              <button onclick="printSingleAssetQr('${asset.자산코드}')" class="px-3 py-1.5 border border-blue-300 text-blue-700 rounded text-xs font-semibold">QR 라벨 인쇄</button>
+              <button onclick="closeModal(); openAssetFormModal('${asset.자산코드}')" class="px-3 py-1.5 border rounded text-xs font-semibold">수정</button>
+              <button onclick="closeModal(); openMoveModal('${asset.자산코드}')" class="px-3 py-1.5 border rounded text-xs font-semibold">이동</button>
+              <button onclick="closeModal(); openDirectAuditModal('${asset.자산코드}')" class="px-4 py-1.5 bg-blue-600 text-white rounded text-xs font-semibold">재물조사</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+
+      if (window.QRCode) {
+        QRCode.toDataURL(asset.자산코드, { width: 200, margin: 1 }, (err, url) => {
+          if (!err && url) {
+            const img = document.getElementById('detailQrImage');
+            if (img) img.src = url;
+          }
+        });
+      }
+    }
+
+    function printAllFilteredQr() {
+      const list = getFilteredAssets();
+      if (list.length === 0) {
+        alert('인쇄할 비품이 없습니다.');
+        return;
+      }
+      openQrPrintModal(list);
+    }
+
+    function printSingleAssetQr(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (asset) openQrPrintModal([asset]);
+    }
+
+    function downloadAssetQrPng(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+      if (!window.QRCode) {
+        alert('QR 생성 라이브러리가 로드되지 않았습니다.');
+        return;
+      }
+      QRCode.toDataURL(asset.자산코드, { width: 300, margin: 2, errorCorrectionLevel: 'H' }, (err, url) => {
+        if (err) return alert('QR 생성 오류');
+        const img = new Image();
+        img.onload = () => {
+          const cvs = document.createElement('canvas');
+          cvs.width = 1000;
+          cvs.height = 1160;
+          const ctx = cvs.getContext('2d');
+          ctx.scale(2, 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 500, 580);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(10, 10, 480, 560);
+          ctx.fillStyle = '#1e3a8a';
+          ctx.fillRect(10, 10, 480, 46);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('사회복지관 비품 식별표 (QR)', 250, 40);
+          ctx.drawImage(img, 120, 70, 260, 260);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 22px monospace';
+          ctx.fillText(asset.자산코드, 250, 360);
+          ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
+          ctx.fillText(asset.자산명.slice(0, 18), 250, 395);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#64748b';
+          ctx.font = '13px "Noto Sans KR", sans-serif';
+          ctx.fillText('자산위치: ' + asset.자산위치, 50, 440);
+          ctx.fillText('운영부서: ' + asset.운영부서, 50, 470);
+          ctx.fillText('자산상태: ' + asset.자산상태 + ' | 분류: ' + asset.자산분류, 50, 500);
+
+          cvs.toBlob(b => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = `${asset.자산코드}_${asset.자산명}_QR코드.png`;
+            a.click();
+          });
+        };
+        img.src = url;
+      });
+    }
+
+    async function openQrPrintModal(assetList) {
+      if (!assetList || assetList.length === 0) return;
+
+      // Generate all QR data URLs
+      const qrDataMap = new Map();
+      for (const item of assetList) {
+        if (!qrDataMap.has(item.자산코드)) {
+          const url = await new Promise(r => {
+            if (!window.QRCode) return r('');
+            QRCode.toDataURL(item.자산코드, { width: 140, margin: 1 }, (err, u) => r(u || ''));
+          });
+          qrDataMap.set(item.자산코드, url);
+        }
+      }
+
+      // Inject into print container for window.print()
+      let printContainer = document.getElementById('standalonePrintSheet');
+      if (!printContainer) {
+        printContainer = document.createElement('div');
+        printContainer.id = 'standalonePrintSheet';
+        printContainer.className = 'print-only';
+        document.body.appendChild(printContainer);
+      }
+
+      printContainer.innerHTML = `
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; padding: 4mm;">
+          ${assetList.map(a => `
+            <div class="print-card" style="border: 0.3mm dashed #94a3b8; border-radius: 2mm; padding: 2.5mm; display: flex; align-items: center; gap: 2.5mm; height: 32mm; box-sizing: border-box;">
+              <img src="${qrDataMap.get(a.자산코드)}" style="width: 24mm; height: 24mm; object-fit: contain; border: 0.2mm solid #cbd5e1; border-radius: 1mm;" />
+              <div style="flex: 1; min-width: 0; overflow: hidden; font-family: 'Noto Sans KR', sans-serif;">
+                <div style="font-size: 7.5pt; font-weight: bold; color: #1e3a8a;">사회복지관 비품</div>
+                <div style="font-size: 9.5pt; font-weight: bold; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1mm;">${a.자산명}</div>
+                <div style="font-size: 8.5pt; font-family: monospace; font-weight: bold; color: #334155; margin-top: 0.5mm;">${a.자산코드}</div>
+                <div style="font-size: 7pt; color: #64748b; margin-top: 0.8mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.자산위치} | ${a.운영부서}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      // Show preview modal on screen
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs no-print">
+          <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-slate-200">
+            <div class="flex items-center justify-between px-6 py-4 border-b bg-slate-50 rounded-t-2xl">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">A4 비품 QR코드 라벨 인쇄 및 미리보기 (${assetList.length}개)</h3>
+                <p class="text-xs text-slate-500">선택한 비품의 고유 자산코드로 QR코드가 자동 생성되었습니다.</p>
+              </div>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1 bg-slate-100">
+              <div class="bg-white p-6 rounded-xl shadow border border-slate-200 grid grid-cols-3 gap-3">
+                ${assetList.slice(0, 24).map(a => `
+                  <div class="border border-dashed border-slate-300 rounded-lg p-2 flex items-center gap-2 bg-white">
+                    <img src="${qrDataMap.get(a.자산코드)}" class="w-14 h-14 border rounded p-0.5" />
+                    <div class="min-w-0 flex-1">
+                      <span class="text-[9px] font-bold text-blue-700">사회복지관 비품</span>
+                      <h4 class="text-xs font-bold text-slate-900 truncate">${a.자산명}</h4>
+                      <p class="text-[11px] font-mono font-bold text-slate-700">${a.자산코드}</p>
+                      <p class="text-[9px] text-slate-500 truncate">${a.자산위치} | ${a.운영부서}</p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              ${assetList.length > 24 ? `<p class="text-center text-xs text-slate-500 mt-3">* 총 ${assetList.length}개 중 24개 미리보기가 표시 중이며, 인쇄 시 전체 장수가 출력됩니다.</p>` : ''}
+            </div>
+            <div class="flex items-center justify-between px-6 py-4 border-t bg-slate-50 rounded-b-2xl">
+              <span class="text-xs text-slate-500">A4 라벨지 또는 일반 A4 용지에 바로 인쇄할 수 있습니다.</span>
+              <div class="flex gap-2">
+                <button onclick="closeModal()" class="px-4 py-2 border rounded-xl text-xs font-medium">닫기</button>
+                <button onclick="window.print()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs">A4 라벨지 인쇄하기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+    }
+
+    function openAssetFormModal(code = '', prefilledCode = '', prefilledLocation = '') {
+      const isEdit = !!code;
+      const asset = isEdit ? assets.find(a => a.자산코드 === code) : null;
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+              <h2 class="text-base font-bold text-slate-900">${isEdit ? '비품 정보 수정' : '신규 비품 등록'}</h2>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <form onsubmit="handleAssetFormSubmit(event, '${isEdit ? asset.자산코드 : ''}')" class="space-y-3 text-xs">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold mb-1">자산코드 *</label>
+                  <input type="text" id="formCode" required value="${asset ? asset.자산코드 : (prefilledCode || 'WEL-' + new Date().getFullYear() + '-' + Math.floor(100+Math.random()*900))}" class="w-full p-2 border rounded font-mono">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">자산분류 *</label>
+                  <input type="text" id="formCat" required value="${asset ? asset.자산분류 : '일반비품'}" class="w-full p-2 border rounded">
+                </div>
+                <div class="col-span-2">
+                  <label class="block font-semibold mb-1">자산명 *</label>
+                  <input type="text" id="formName" required value="${asset ? asset.자산명 : ''}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">취득일자</label>
+                  <input type="date" id="formDate" value="${asset ? asset.취득일자 : new Date().toISOString().slice(0,10)}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">자산상태</label>
+                  <select id="formStatus" class="w-full p-2 border rounded bg-white">
+                    <option ${asset && asset.자산상태==='사용중(정상)' ? 'selected':''}>사용중(정상)</option>
+                    <option ${asset && asset.자산상태==='수리필요' ? 'selected':''}>수리필요</option>
+                    <option ${asset && asset.자산상태==='보관중' ? 'selected':''}>보관중</option>
+                    <option ${asset && asset.자산상태==='폐기' ? 'selected':''}>폐기</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">취득수량</label>
+                  <input type="number" id="formAcqQty" value="${asset ? asset.취득수량 : 1}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">현재수량</label>
+                  <input type="number" id="formCurQty" value="${asset ? asset.현재수량 : 1}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">자산금액 (원)</label>
+                  <input type="number" id="formAmount" value="${asset ? asset.자산금액 : 0}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">감가상각충당금 (원)</label>
+                  <input type="number" id="formDep" value="${asset ? asset.감가상각충당금 : 0}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">자산위치 *</label>
+                  <input type="text" id="formLoc" required value="${asset ? asset.자산위치 : (prefilledLocation || '2층 사무실')}" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                  <label class="block font-semibold mb-1">운영부서 *</label>
+                  <input type="text" id="formDept" required value="${asset ? asset.운영부서 : '총무행정팀'}" class="w-full p-2 border rounded">
+                </div>
+                <div class="col-span-2">
+                  <label class="block font-semibold mb-1">용도</label>
+                  <textarea id="formUsage" rows="2" class="w-full p-2 border rounded">${asset ? (asset.용도 || '') : '사회복지사업 서비스용'}</textarea>
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-3 border-t">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded">취소</button>
+                <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded font-bold">저장 완료</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+    }
+
+    async function handleAssetFormSubmit(e, originalCode) {
+      e.preventDefault();
+      const code = document.getElementById('formCode').value.trim();
+      const isEdit = !!originalCode;
+
+      if (!isEdit && assets.some(a => a.자산코드 === code)) {
+        alert('이미 존재하는 자산코드입니다.');
+        return;
+      }
+
+      const amount = Number(document.getElementById('formAmount').value) || 0;
+      const dep = Number(document.getElementById('formDep').value) || 0;
+
+      const assetObj = {
+        자산분류: document.getElementById('formCat').value.trim(),
+        자산코드: code,
+        자산명: document.getElementById('formName').value.trim(),
+        취득일자: document.getElementById('formDate').value,
+        취득수량: Number(document.getElementById('formAcqQty').value) || 1,
+        현재수량: Number(document.getElementById('formCurQty').value) || 1,
+        자산금액: amount,
+        감가상각충당금: dep,
+        잔존가액: Math.max(0, amount - dep),
+        자산상태: document.getElementById('formStatus').value,
+        자산위치: document.getElementById('formLoc').value.trim(),
+        운영부서: document.getElementById('formDept').value.trim(),
+        용도: document.getElementById('formUsage').value.trim(),
+        updatedAt: new Date().toISOString()
+      };
+
+      await saveAsset(assetObj);
+      closeModal();
+      await loadData();
+    }
+
+    function openMoveModal(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+              <h3 class="text-base font-bold text-slate-900">비품 위치·부서 이동</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-lg text-xs">
+              <span class="text-blue-600 font-semibold">${asset.자산코드}</span>
+              <p class="font-bold text-slate-900">${asset.자산명}</p>
+              <p class="text-slate-500 mt-0.5">현재 위치: ${asset.자산위치} · 부서: ${asset.운영부서}</p>
+            </div>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold mb-1">변경 후 자산위치 *</label>
+                <input type="text" id="moveToLoc" required value="${asset.자산위치}" class="w-full p-2 border rounded">
+              </div>
+              <div>
+                <label class="block font-semibold mb-1">변경 후 운영부서 *</label>
+                <input type="text" id="moveToDept" required value="${asset.운영부서}" class="w-full p-2 border rounded">
+              </div>
+              <div>
+                <label class="block font-semibold mb-1">이동일자 *</label>
+                <input type="date" id="moveDate" value="${new Date().toISOString().slice(0,10)}" class="w-full p-2 border rounded">
+              </div>
+              <div>
+                <label class="block font-semibold mb-1">이동 사유 *</label>
+                <input type="text" id="moveReason" placeholder="예: 프로그램실 개편에 따른 기기 재배치" class="w-full p-2 border rounded">
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t">
+              <button onclick="closeModal()" class="px-4 py-2 border rounded text-xs">취소</button>
+              <button onclick="commitMove('${asset.자산코드}')" class="px-4 py-2 bg-blue-600 text-white rounded text-xs font-semibold">이동 완료</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+    }
+
+    async function commitMove(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const toLoc = document.getElementById('moveToLoc').value.trim();
+      const toDept = document.getElementById('moveToDept').value.trim();
+      const mDate = document.getElementById('moveDate').value;
+      const reason = document.getElementById('moveReason').value.trim();
+
+      const rec = {
+        id: 'move-' + Date.now(),
+        assetCode: asset.자산코드,
+        moveDate: mDate,
+        fromLocation: asset.자산위치,
+        toLocation: toLoc,
+        fromDepartment: asset.운영부서,
+        toDepartment: toDept,
+        reason: reason,
+        remarks: '배치 완료',
+        createdAt: new Date().toISOString()
+      };
+
+      asset.자산위치 = toLoc;
+      asset.운영부서 = toDept;
+      asset.updatedAt = new Date().toISOString();
+
+      await saveMoveRecord(rec, asset);
+      closeModal();
+      await loadData();
+    }
+
+    function openDisposalModal(code) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+      const isDisposed = asset.자산상태 === '폐기';
+
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+              <h3 class="text-base font-bold text-slate-900">${isDisposed ? '폐기 자산 정상 복구' : '비품 폐기 심의 및 처리'}</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="p-3 bg-slate-50 rounded-lg text-xs">
+              <span class="text-blue-600 font-semibold">${asset.자산코드}</span>
+              <p class="font-bold text-slate-900">${asset.자산명}</p>
+            </div>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold mb-1">${isDisposed ? '복구 일자' : '폐기 일자'}</label>
+                <input type="date" id="dispDate" value="${new Date().toISOString().slice(0,10)}" class="w-full p-2 border rounded">
+              </div>
+              <div>
+                <label class="block font-semibold mb-1">${isDisposed ? '복구 사유' : '폐기 사유'}</label>
+                <input type="text" id="dispReason" value="${isDisposed ? '오폐기 정정 복구' : '내구연한 만료 및 노후화로 사용 불가'}" class="w-full p-2 border rounded">
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t">
+              <button onclick="closeModal()" class="px-4 py-2 border rounded text-xs">취소</button>
+              <button onclick="commitDisposal('${asset.자산코드}', ${isDisposed})" class="px-4 py-2 ${isDisposed ? 'bg-emerald-600' : 'bg-rose-600'} text-white rounded text-xs font-semibold">
+                ${isDisposed ? '복구 확정' : '폐기 확정'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+    }
+
+    async function commitDisposal(code, isRecovery) {
+      const asset = assets.find(a => a.자산코드 === code);
+      if (!asset) return;
+
+      const date = document.getElementById('dispDate').value;
+      const reason = document.getElementById('dispReason').value.trim();
+
+      const rec = {
+        id: 'disp-' + Date.now(),
+        assetCode: asset.자산코드,
+        assetName: asset.자산명,
+        disposalDate: date,
+        reason: reason,
+        remarks: isRecovery ? '정상 복구' : '심의 완료',
+        type: isRecovery ? 'recovery' : 'disposal',
+        previousStatus: asset.자산상태,
+        createdAt: new Date().toISOString()
+      };
+
+      asset.자산상태 = isRecovery ? '사용중(정상)' : '폐기';
+      asset.updatedAt = new Date().toISOString();
+
+      await saveDisposalRecord(rec, asset);
+      closeModal();
+      await loadData();
+    }
+
+    function openExcelUploadModal() {
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-xl p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+              <h3 class="text-base font-bold text-slate-900">기존 전산 호환 엑셀 업로드</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="p-6 border-2 border-dashed rounded-xl text-center text-xs space-y-2 bg-slate-50">
+              <p class="font-bold text-slate-800">13개 표준 컬럼 엑셀(.xlsx, .xls)을 선택하세요</p>
+              <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="block mx-auto text-xs mt-2">
+            </div>
+            <div id="excelPreviewArea" class="text-xs space-y-2 hidden"></div>
+            <div class="flex justify-end gap-2 pt-3 border-t">
+              <button onclick="closeModal()" class="px-4 py-2 border rounded text-xs">취소</button>
+              <button id="btnCommitExcel" onclick="commitExcelUpload()" disabled class="px-4 py-2 bg-emerald-600 text-white rounded text-xs font-semibold disabled:opacity-50">데이터베이스 반영</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+      document.getElementById('excelFileInput').addEventListener('change', handleExcelFileSelect);
+    }
+
+    let parsedExcelRows = [];
+
+    function handleExcelFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+        parsedExcelRows = json.map(r => ({
+          자산분류: String(r['자산분류'] || '일반비품').trim(),
+          자산코드: String(r['자산코드'] || '').trim(),
+          자산명: String(r['자산명'] || '').trim(),
+          취득일자: String(r['취득일자'] || '').trim(),
+          취득수량: Number(r['취득수량']) || 1,
+          현재수량: Number(r['현재수량']) || 1,
+          자산금액: Number(r['자산금액']) || 0,
+          감가상각충당금: Number(r['감가상각충당금']) || 0,
+          잔존가액: Number(r['잔존가액']) || 0,
+          자산상태: String(r['자산상태'] || '사용중(정상)').trim(),
+          자산위치: String(r['자산위치'] || '미지정').trim(),
+          운영부서: String(r['운영부서'] || '행정지원팀').trim(),
+          용도: String(r['용도'] || '').trim()
+        })).filter(r => r.자산코드 && r.자산명);
+
+        const preview = document.getElementById('excelPreviewArea');
+        const btn = document.getElementById('btnCommitExcel');
+        if (preview) {
+          preview.classList.remove('hidden');
+          preview.innerHTML = `
+            <div class="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <strong class="text-blue-900 font-bold">읽어온 유효 자산: ${parsedExcelRows.length}건</strong>
+              <p class="text-slate-600 mt-1">중복 코드는 자동으로 기존 이력을 보존하며 업데이트됩니다.</p>
+            </div>
+          `;
+        }
+        if (btn) btn.disabled = parsedExcelRows.length === 0;
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function commitExcelUpload() {
+      if (parsedExcelRows.length === 0) return;
+      const tx = db.transaction('assets', 'readwrite');
+      const store = tx.objectStore('assets');
+      parsedExcelRows.forEach(row => store.put(row));
+      tx.oncomplete = async () => {
+        closeModal();
+        await loadData();
+        alert(`${parsedExcelRows.length}건의 비품이 성공적으로 저장되었습니다.`);
+      };
+    }
+
+    function openSessionModal() {
+      const modalHtml = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+              <h3 class="text-base font-bold text-slate-900">재물조사 회차 관리</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="space-y-3">
+              ${auditSessions.map(s => `
+                <div class="p-3 border rounded-lg flex items-center justify-between text-xs ${activeSession.id === s.id ? 'border-blue-500 bg-blue-50/40' : ''}">
+                  <div>
+                    <h4 class="font-bold text-slate-900">${s.name}</h4>
+                    <p class="text-slate-500">기간: ${s.startDate} ~ ${s.endDate}</p>
+                  </div>
+                  ${activeSession.id === s.id
+                    ? '<span class="text-blue-600 font-bold">현재 활성 회차</span>'
+                    : `<button onclick="setActiveSessionId('${s.id}')" class="text-blue-600 hover:underline">활성화</button>`
+                  }
+                </div>
+              `).join('')}
+            </div>
+            <div class="p-3 bg-slate-50 border rounded-lg text-xs space-y-2">
+              <label class="block font-semibold">새 회차 만들기</label>
+              <input type="text" id="newSessName" placeholder="예: 2026년 하반기 정기 재물조사" class="w-full p-2 border rounded">
+              <button onclick="createNewSession()" class="w-full py-1.5 bg-blue-600 text-white rounded font-medium">새 회차 시작</button>
+            </div>
+            <div class="flex justify-end pt-2 border-t">
+              <button onclick="closeModal()" class="px-4 py-2 border rounded text-xs">닫기</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalsRoot').innerHTML = modalHtml;
+    }
+
+    async function setActiveSessionId(id) {
+      activeSession = auditSessions.find(s => s.id === id);
+      const label = document.getElementById('currentSessionLabel');
+      if (label && activeSession) label.innerText = '회차: ' + activeSession.name;
+      closeModal();
+      if (currentView === 'table') renderTable();
+      else renderMapView();
+    }
+
+    async function createNewSession() {
+      const name = document.getElementById('newSessName').value.trim();
+      if (!name) return;
+      const newS = {
+        id: 'session-' + Date.now(),
+        name: name,
+        startDate: new Date().toISOString().slice(0, 10),
+        endDate: new Date(Date.now() + 30*86400000).toISOString().slice(0, 10),
+        status: 'active',
+        createdAt: new Date().toISOString()
+      };
+      const tx = db.transaction('audit_sessions', 'readwrite');
+      tx.objectStore('audit_sessions').put(newS);
+      tx.oncomplete = async () => {
+        await loadData();
+        closeModal();
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+    });
+  </script>
+</body>
+</html>

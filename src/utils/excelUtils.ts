@@ -656,7 +656,7 @@ export function parseExcelFile(data: ArrayBuffer): ParseExcelResult {
       잔존가액: rawResidual,
       자산상태: String(rowObj['자산상태'] || '사용중(정상)').trim(),
       자산위치: String(rowObj['자산위치'] || rowObj['위치'] || '미지정').trim(),
-      운영부서: String(rowObj['운영부서'] || '관리부서').trim(),
+      운영부서: String(rowObj['운영부서'] || '행정지원팀').trim(),
       용도: String(rowObj['용도'] || '').trim(),
       // 희망이음 / 망이음 연동 필드
       감가상각방법: '정액법',
@@ -1206,3 +1206,4 @@ export function exportAssetEditHistoryExcel(
 
   XLSX.writeFile(workbook, fileName);
 }
+

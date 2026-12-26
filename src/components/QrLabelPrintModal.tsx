@@ -121,7 +121,7 @@ export const QrLabelPrintModal: React.FC<QrLabelPrintModalProps> = ({
                   </span>
                   <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
-                    기관
+                    반포종합사회복지관
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -321,7 +321,7 @@ export const QrLabelPrintModal: React.FC<QrLabelPrintModalProps> = ({
                                 {/* 1. Organization Header */}
                                 <div className="flex items-center justify-between border-b border-blue-100 pb-0.5">
                                   <span className="text-[10px] font-extrabold text-blue-900 tracking-tight">
-                                    기관
+                                    반포종합사회복지관
                                   </span>
                                   <span className="text-[8px] font-bold text-slate-400">
                                     비품관리표
@@ -426,7 +426,7 @@ export const QrLabelPrintModal: React.FC<QrLabelPrintModalProps> = ({
                                 <div className="flex-1 min-w-0 flex flex-col justify-between h-full py-0.5">
                                   <div>
                                     <div className="text-[10px] font-extrabold text-blue-900 leading-none">
-                                      기관
+                                      반포종합사회복지관
                                     </div>
                                     <h4 className="text-xs font-bold text-slate-900 truncate mt-0.5">
                                       {asset.자산명}
@@ -528,7 +528,7 @@ export const QrLabelPrintModal: React.FC<QrLabelPrintModalProps> = ({
                           {/* Top: Organization Header */}
                           <div className="flex items-center justify-between border-b border-slate-200 pb-0.5">
                             <span className="label-org-badge">
-                              기관
+                              반포종합사회복지관
                             </span>
                             <span style={{ fontSize: '7pt', color: '#64748b', fontWeight: 600 }}>
                               비품라벨
@@ -622,7 +622,7 @@ export const QrLabelPrintModal: React.FC<QrLabelPrintModalProps> = ({
                           )}
                           <div className="flex-1 min-w-0 flex flex-col justify-between h-full py-0.5 ml-2">
                             <div>
-                              <div className="label-org-badge">기관</div>
+                              <div className="label-org-badge">반포종합사회복지관</div>
                               <div className="label-asset-name">{asset.자산명}</div>
                               <div className="label-asset-code">{asset.자산코드}</div>
                             </div>

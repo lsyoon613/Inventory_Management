@@ -251,7 +251,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                     type="text"
                     value={manualCode}
                     onChange={(e) => setManualCode(e.target.value)}
-                    placeholder="예: ASSET-MED-2023-001"
+                    placeholder="예: WEL-MED-2023-001"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
                   />
                 </div>
@@ -408,7 +408,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                         type="text"
                         value={actualLocation}
                         onChange={(e) => setActualLocation(e.target.value)}
-                        placeholder="예: 회의실"
+                        placeholder="예: 3층 다목적 프로그램실 2"
                         className="w-full px-3 py-2 text-xs border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-amber-50/50"
                       />
                     </div>

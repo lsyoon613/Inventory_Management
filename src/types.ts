@@ -37,10 +37,10 @@ export interface Asset {
   구매사업체명?: string;   // e.g. "(주)한국엡손비품몰"
   제조사업체명?: string;   // e.g. "Seiko Epson Corp."
   제조번호?: string;       // e.g. "SN-2024-88419"
-  관리부서?: string;       // e.g. "관리부서" (운영부서와 구분 관리)
+  관리부서?: string;       // e.g. "총무행정팀" (운영부서와 구분 관리)
   운영담당자정?: string;   // 운영담당자(정) e.g. "김사회"
   운영담당자부?: string;   // 운영담당자(부) e.g. "이복지"
-  소재지명?: string;       // 부동산/시설 e.g. "예시시 예시구 예시로 123"
+  소재지명?: string;       // 부동산/시설 e.g. "서울특별시 서초구 반포대로 123"
   토지번호?: string;       // 부동산 해당 시
   구조명?: string;         // 시설 해당 시 e.g. "철근콘크리트조"
   면적?: number | null;    // 시설/토지 해당 시 e.g. 45.5
@@ -60,6 +60,13 @@ export interface Asset {
   isSample?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface BulkAssetFields {
+  운영부서?: string;
+  관리부서?: string;
+  운영담당자정?: string;
+  운영담당자부?: string;
 }
 
 export type AuditResultType = '정상' | '위치불일치' | '수리필요' | '미확인' | '미조사';

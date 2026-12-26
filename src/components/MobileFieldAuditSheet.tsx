@@ -478,7 +478,7 @@ export const MobileFieldAuditSheet: React.FC<MobileFieldAuditSheetProps> = ({
                 type="text"
                 value={actualLocation}
                 onChange={(e) => setActualLocation(e.target.value)}
-                placeholder="실제 비품이 위치한 방/공간 입력 (예: 회의실)"
+                placeholder="실제 비품이 위치한 방/공간 입력 (예: 3층 프로그램실 2)"
                 className={`w-full px-3 py-2.5 text-xs rounded-xl border focus:outline-none focus:ring-2 ${
                   auditResult === '위치불일치'
                     ? 'border-amber-400 bg-amber-50/40 focus:ring-amber-500 text-amber-950 font-medium'
@@ -682,7 +682,7 @@ export const MobileFieldAuditSheet: React.FC<MobileFieldAuditSheetProps> = ({
                 type="text"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
-                placeholder="예: ASSET-PRG-2024-008"
+                placeholder="예: WEL-PRG-2024-008"
                 className="flex-1 px-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
               />
               <button
@@ -694,6 +694,25 @@ export const MobileFieldAuditSheet: React.FC<MobileFieldAuditSheetProps> = ({
                 조회
               </button>
             </form>
+
+            {/* Quick Test Chips for user verification */}
+            <div className="pt-2 border-t border-slate-100">
+              <span className="text-[10px] text-slate-400 block mb-1">
+                테스트용 빠른 코드 입력 (클릭 시 즉시 조회):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {['WEL-PRG-2024-008', 'WEL-MED-2021-003', 'WEL-FUR-2023-019'].map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => handleLookup(code)}
+                    className="text-[10px] font-mono bg-blue-50 text-blue-700 hover:bg-blue-100 px-2 py-1 rounded-md border border-blue-200 transition"
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}

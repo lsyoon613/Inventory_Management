@@ -8,12 +8,12 @@ import path from 'node:path';
 import { once } from 'node:events';
 
 test('HTTP persistence: save, sheet failure, replay, correction, disk failure, restart', async t => {
-  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'inventory-template-test-'));
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'banpo-test-'));
   let sheetCalls = 0;
   const sheet = http.createServer((req, res) => {
     req.resume(); res.setHeader('Content-Type', 'application/json');
     if (req.method === 'POST') { sheetCalls++; res.end(JSON.stringify({ status: 'error', message: 'simulated failure' })); }
-    else res.end(JSON.stringify([{ 자산코드: 'TEST-ASSET-002', 자산명: 'OLD SHEET NAME' }]));
+    else res.end(JSON.stringify([{ 자산코드: '49-02-003-01', 자산명: 'OLD SHEET NAME' }]));
   });
   sheet.listen(0, '127.0.0.1'); await once(sheet, 'listening');
   const sheetPort = (sheet.address() as any).port;
@@ -25,7 +25,7 @@ test('HTTP persistence: save, sheet failure, replay, correction, disk failure, r
   async function start() {
     child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
       cwd: path.resolve('.'), windowsHide: true,
-      env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, GOOGLE_SHEET_URL: `http://127.0.0.1:${sheetPort}/exec`, K_SERVICE: '', STORAGE_BACKEND: 'local', ADMIN_INITIAL_PASSWORD: 'test-only-password' },
+      env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, GOOGLE_SHEET_URL: `http://127.0.0.1:${sheetPort}/exec`, K_SERVICE: '' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
     child.stdout!.on('data', b => { output += b; }); child.stderr!.on('data', b => { output += b; });
@@ -45,7 +45,7 @@ test('HTTP persistence: save, sheet failure, replay, correction, disk failure, r
   };
   await start();
   assert.equal((await get('/api/assets')).assets.length, 0, 'startup must not import from Sheets');
-  const asset = { 자산코드: 'TEST-ASSET-002', 자산명: 'NEW NAME', 자산위치: 'Room A', 자산분류: '비품' };
+  const asset = { 자산코드: '49-02-003-01', 자산명: 'NEW NAME', 자산위치: 'Room A', 자산분류: '비품' };
   const saved = await post('/api/assets', asset, 'asset-request-1');
   assert.equal(saved.data.success, true);
   assert.equal(saved.data.googleSheetSync.success, false, 'HTTP 200 status:error must not become success');
@@ -77,7 +77,7 @@ test('HTTP persistence: save, sheet failure, replay, correction, disk failure, r
   const dbFile = path.join(dataDir, 'app_store.json');
   const beforeFailure = await readFile(dbFile, 'utf8');
   await mkdir(dbFile + '.tmp');
-  const failed = await post('/api/assets', { 자산코드: 'TEST-ASSET-001', 자산명: 'DISK FAILURE TEST' }, 'disk-fail');
+  const failed = await post('/api/assets', { 자산코드: 'WEL-2026-477', 자산명: 'DISK FAILURE TEST' }, 'disk-fail');
   assert.equal(failed.status, 500); assert.equal(failed.data.success, false);
   assert.equal((await get('/api/assets')).assets.length, 1, 'failed disk write must roll back memory');
   assert.equal(await readFile(dbFile, 'utf8'), beforeFailure);
@@ -89,7 +89,7 @@ test('HTTP persistence: save, sheet failure, replay, correction, disk failure, r
   assert.equal(sheetCalls, callsBeforeReplay);
   assert.equal((await get('/api/audit-records')).records.length, 2);
   assert.equal((await get('/api/audit-records')).records.find((r: any) => r.id === 'audit-1').result, '수리필요', 'replaying an old request must not undo a later correction');
-  const retry = await post('/api/assets', { 자산코드: 'TEST-ASSET-001', 자산명: 'DISK FAILURE TEST' }, 'disk-fail');
+  const retry = await post('/api/assets', { 자산코드: 'WEL-2026-477', 자산명: 'DISK FAILURE TEST' }, 'disk-fail');
   assert.equal(retry.data.success, true, 'disk failure must not leave a false receipt');
   const move = { id: 'move-1', assetCode: asset.자산코드, toLocation: 'Room C', toDepartment: 'Team B' };
   await post('/api/move-records', move, 'move-request');

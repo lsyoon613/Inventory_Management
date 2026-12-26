@@ -636,7 +636,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-white tracking-tight">
-                  기관 관리자 모드
+                  사회복지관 관리자 모드
                 </h2>
                 <span className="text-[11px] bg-blue-500/20 text-blue-300 border border-blue-400/30 px-2 py-0.5 rounded-full font-semibold">
                   자산코드 & 분류체계 통합관리
@@ -1228,7 +1228,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                 <div>
                   <h3 className="text-base font-bold text-slate-900">관리자 계정 보안 설정</h3>
                   <p className="text-xs text-slate-500">
-                    기관 비품·재물조사 관리자 로그인 비밀번호를 변경합니다.
+                    사회복지관 비품·재물조사 관리자 로그인 비밀번호를 변경합니다.
                   </p>
                 </div>
               </div>

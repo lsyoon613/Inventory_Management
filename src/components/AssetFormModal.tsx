@@ -55,7 +55,16 @@ const CATEGORIES = [
   '일반비품'
 ];
 
-const DEPARTMENTS = ['관리부서', '운영부서'];
+const DEPARTMENTS = [
+  '총무행정팀',
+  '사례관리팀',
+  '서비스제공팀',
+  '지역조직화팀',
+  '재가복지팀',
+  '주간보호센터',
+  '어린이집/유치원',
+  '부설연구소'
+];
 
 const STATUSES = ['사용중(정상)', '정상', '보관중', '수리필요', '폐기', '분실', '미확인'];
 
@@ -189,11 +198,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
     상세품목코드: '',
     품목: '',
     단위: '대',
-    위치: initialLocation || '사무실',
-    자산위치: initialLocation || '사무실',
+    위치: initialLocation || '2층 통합사무실',
+    자산위치: initialLocation || '2층 통합사무실',
     모델명: '',
-    관리부서: '관리부서',
-    운영부서: '관리부서',
+    관리부서: '총무행정팀',
+    운영부서: '총무행정팀',
     운영담당자정: '',
     운영담당자부: '',
     용도: '기관 사업 및 이용자 서비스용',
@@ -236,7 +245,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       const defaultYear = new Date().getFullYear();
       setFormData({
         자산분류: '일반비품',
-        자산코드: `ASSET-${defaultYear}-${Math.floor(100 + Math.random() * 900)}`,
+        자산코드: `WEL-${defaultYear}-${Math.floor(100 + Math.random() * 900)}`,
         자산명: '',
         자산상태: '사용중(정상)',
         감가상각방법: '정액법', // 신규 자산 정액법 고정
@@ -259,11 +268,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
         상세품목코드: '',
         품목: '',
         단위: '대',
-        위치: initialLocation || '사무실',
-        자산위치: initialLocation || '사무실',
+        위치: initialLocation || '2층 통합사무실',
+        자산위치: initialLocation || '2층 통합사무실',
         모델명: '',
-        관리부서: '관리부서',
-        운영부서: '관리부서',
+        관리부서: '총무행정팀',
+        운영부서: '총무행정팀',
         운영담당자정: '',
         운영담당자부: '',
         용도: '기관 사업 및 이용자 서비스용',
@@ -451,8 +460,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
           잔존가액: safeBook,
           자산위치: (formData.위치 || formData.자산위치 || '').trim(),
           위치: (formData.위치 || formData.자산위치 || '').trim(),
-          운영부서: (formData.운영부서 || '관리부서').trim(),
-          관리부서: (formData.관리부서 || formData.운영부서 || '관리부서').trim(),
+          운영부서: (formData.운영부서 || '총무행정팀').trim(),
+          관리부서: (formData.관리부서 || formData.운영부서 || '총무행정팀').trim(),
           용도: (formData.용도 || '').trim()
         },
         initialAsset?.자산코드
@@ -555,7 +564,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     required
                     value={formData.자산코드}
                     onChange={(e) => setFormData({ ...formData, 자산코드: e.target.value })}
-                    placeholder="예: ASSET-PRG-2026-001"
+                    placeholder="예: WEL-PRG-2026-001"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs font-semibold"
                   />
                   <span className="text-[10px] text-slate-400 mt-0.5 block">
@@ -1006,7 +1015,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                         자산위치: e.target.value
                       })
                     }
-                    placeholder="예: 사무실, 회의실"
+                    placeholder="예: 1층 열린주민카페, 3층 물리치료실"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-xs font-semibold"
                   />
                 </div>
@@ -1041,7 +1050,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     관리부서 (재물조사 관리책임 부서)
                   </label>
                   <select
-                    value={formData.관리부서 || '관리부서'}
+                    value={formData.관리부서 || '총무행정팀'}
                     onChange={(e) => setFormData({ ...formData, 관리부서: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-xs font-semibold"
                   >
@@ -1059,7 +1068,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     운영부서 (실사용 부서)
                   </label>
                   <select
-                    value={formData.운영부서 || '관리부서'}
+                    value={formData.운영부서 || '총무행정팀'}
                     onChange={(e) => setFormData({ ...formData, 운영부서: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-xs font-semibold"
                   >

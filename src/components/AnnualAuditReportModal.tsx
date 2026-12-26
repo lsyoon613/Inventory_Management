@@ -128,7 +128,7 @@ export const AnnualAuditReportModal: React.FC<AnnualAuditReportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
-                기관 연간 비품 재물조사 결과 보고서
+                사회복지관 연간 비품 재물조사 결과 보고서
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {activeSession ? activeSession.name : '2026년도 정기 비품 실사'} · 실사 결과 및 후속 조치 현황

@@ -61,7 +61,7 @@ export async function downloadSingleQrLabel(asset: Asset): Promise<void> {
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('기관 비품 식별표 (QR)', width / 2, 40);
+        ctx.fillText('사회복지관 비품 식별표 (QR)', width / 2, 40);
 
         // Draw QR Image centered
         const qrSize = 260;

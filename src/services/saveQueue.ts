@@ -14,10 +14,10 @@ export interface PendingWrite {
   createdAt: string;
   error?: string;
 }
-const KEY = 'INVENTORY_TEMPLATE_PENDING_WRITES_V1';
-const RECEIPT_KEY = 'INVENTORY_TEMPLATE_SAVE_RECEIPT_V1';
-const EPOCH_KEY = 'INVENTORY_TEMPLATE_DATA_EPOCH_V1';
-const ARCHIVE_KEY = 'INVENTORY_TEMPLATE_PRE_RESET_WRITES_V1';
+const KEY = 'BANPO_PENDING_WRITES_V1';
+const RECEIPT_KEY = 'BANPO_SAVE_RECEIPT_V1';
+const EPOCH_KEY = 'BANPO_DATA_EPOCH_V1';
+const ARCHIVE_KEY = 'BANPO_PRE_RESET_WRITES_V1';
 export function currentDataEpoch() { return localStorage.getItem(EPOCH_KEY) || 'legacy'; }
 export function dataEpochHeaders() { return { 'X-Data-Epoch': currentDataEpoch() }; }
 export function rememberDataEpoch(epoch: string): boolean {
@@ -33,8 +33,8 @@ export function rememberDataEpoch(epoch: string): boolean {
   notify();
   return true;
 }
-const EVENT = 'inventory-template-save-status';
-const READ_EVENT = 'inventory-template-read-status';
+const EVENT = 'banpo-save-status';
+const READ_EVENT = 'banpo-read-status';
 let serverReadable: boolean | null = null;
 let retrying: Promise<void> | null = null;
 let localLock: Promise<unknown> = Promise.resolve();
@@ -94,7 +94,7 @@ export function subscribeReadStatus(listener: () => void) {
   return () => window.removeEventListener(READ_EVENT, listener);
 }
 async function locked<T>(fn: () => Promise<T>): Promise<T> {
-  if (navigator.locks) return navigator.locks.request('inventory-template-write-queue', fn);
+  if (navigator.locks) return navigator.locks.request('banpo-write-queue', fn);
   const task = localLock.then(fn, fn);
   localLock = task.catch(() => {});
   return task;

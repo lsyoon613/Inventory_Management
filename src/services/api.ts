@@ -12,7 +12,8 @@ import {
   AuditRecord,
   MoveRecord,
   DisposalRecord,
-  AssetEditHistory
+  AssetEditHistory,
+  BulkAssetFields
 } from '../types';
 
 const TOKEN_KEY = 'social_welfare_admin_token';
@@ -455,6 +456,24 @@ export async function deleteAssetsBatchFromServer(codes: string[]): Promise<void
 
 export async function syncAuditRecordToServer(record: AuditRecord): Promise<SaveReceipt> {
   return saveWithOutbox('/api/audit-records', record);
+}
+
+// Persists a bulk edit for selected assets together when possible: audit records and/or operating info.
+export async function syncAuditRecordsToServer(
+  records: AuditRecord[],
+  options?: {
+    assetFields?: BulkAssetFields;
+    targetAssetCodes?: string[];
+    editor?: string;
+  }
+): Promise<SaveReceipt> {
+  const body: any = { records };
+  if (options?.assetFields && Object.keys(options.assetFields).length > 0) {
+    body.assetFields = options.assetFields;
+    body.targetAssetCodes = options.targetAssetCodes || [];
+    if (options.editor) body.editor = options.editor;
+  }
+  return requireServerSave('/api/audit-records/batch', body);
 }
 
 export async function syncAuditSessionToServer(session: AuditSession): Promise<void> {

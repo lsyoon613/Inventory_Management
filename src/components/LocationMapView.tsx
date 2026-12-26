@@ -189,7 +189,7 @@ export const LocationMapView: React.FC<LocationMapViewProps> = ({
         <div>
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Building className="w-4 h-4 text-blue-600" />
-            기관 층별·위치별 비품 배치 지도 뷰
+            사회복지관 층별·위치별 비품 배치 지도 뷰
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             시설 내 실별/구역별 비품 수량 및 재물조사 현황을 한눈에 파악하고 현장 점검할 수 있습니다.

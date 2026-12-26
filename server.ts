@@ -16,13 +16,13 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const SHEETS_PRIMARY = process.env.STORAGE_BACKEND === 'google-sheets';
-if (!process.env.ADMIN_INITIAL_PASSWORD || process.env.ADMIN_INITIAL_PASSWORD === 'CHANGE_THIS_BEFORE_USE') {
+if (SHEETS_PRIMARY && (!process.env.ADMIN_INITIAL_PASSWORD || process.env.ADMIN_INITIAL_PASSWORD === 'CHANGE_THIS_BEFORE_USE')) {
   throw new Error('운영 저장소 생성 전에 ADMIN_INITIAL_PASSWORD를 설정하세요.');
 }
 if (process.env.K_SERVICE && !SHEETS_PRIMARY && !process.env.DATA_DIR) {
   throw new Error('Cloud Run 운영 배포에는 영구 저장소를 DATA_DIR에 연결해야 합니다. 컨테이너 내부 파일 저장으로 운영할 수 없습니다.');
 }
-const SHEET_URL = process.env.GOOGLE_SHEET_URL || '';
+const SHEET_URL = process.env.GOOGLE_SHEET_URL || ''; 
 const sheetStore = SHEETS_PRIMARY ? new SheetStore(SHEET_URL, process.env.GOOGLE_SHEET_SECRET || '') : null;
 const DB_FILE = path.join(DATA_DIR, 'app_store.json');
 
@@ -31,9 +31,36 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Initial Default Category Items
-const DEFAULT_LOCATIONS = ['사무실', '회의실', '창고'];
+const DEFAULT_LOCATIONS = [
+  '1층 안내데스크/로비',
+  '1층 열린주민카페',
+  '1층 주간보호실',
+  '2층 통합사무실',
+  '2층 관장실/회의실',
+  '2층 소회의실',
+  '2층 상담실',
+  '3층 다목적 프로그램실 1',
+  '3층 다목적 프로그램실 2',
+  '3층 물리치료실',
+  '3층 정보화교육장',
+  '4층 대강당',
+  '지하 1층 경로식당',
+  '지하 1층 조리실',
+  '지하 1층 창고',
+  '지상 주차장 (복지차량 1호)',
+  '지상 주차장 (복지차량 2호)'
+];
 
-const DEFAULT_DEPARTMENTS = ['관리부서', '운영부서'];
+const DEFAULT_DEPARTMENTS = [
+  '총무행정팀',
+  '사례관리팀',
+  '서비스제공팀',
+  '지역조직화팀',
+  '재가복지팀',
+  '주간보호센터',
+  '어린이집/유치원',
+  '부설연구소'
+];
 
 const DEFAULT_STATUSES = [
   '사용중(정상)',
@@ -88,7 +115,14 @@ const DEFAULT_USAGES = [
   '후원 및 기증용'
 ];
 
-const DEFAULT_PARKING_LOTS = ['공용 주차장'];
+const DEFAULT_PARKING_LOTS = [
+  '지상 주차장 1구역 (복지차량 1호 전용면)',
+  '지상 주차장 2구역 (복지차량 2호 전용면)',
+  '지하 1층 주차면 101호',
+  '지하 1층 주차면 102호',
+  '장애인 전용 주차구역',
+  '방문자 전용 주차구역'
+];
 
 // Types
 export type CategoryItemType =
@@ -244,6 +278,228 @@ const DEFAULT_MASTER_CODES: AssetMasterCode[] = [
   }
 ];
 
+// Default Social Welfare Center Assets
+const DEFAULT_ASSETS = [
+  {
+    자산분류: '의료/재활기기',
+    자산코드: 'WEL-MED-2023-001',
+    자산명: '수동 휠체어 (알루미늄 경량형)',
+    취득일자: '2023-03-15',
+    취득수량: 5,
+    현재수량: 5,
+    자산금액: 1750000,
+    감가상각충당금: 580000,
+    잔존가액: 1170000,
+    자산상태: '사용중(정상)',
+    자산위치: '1층 주간보호실',
+    운영부서: '서비스제공팀',
+    용도: '어르신 이동 지원 및 대여용',
+    최근재물조사일: '2026-03-10',
+    최근재물조사결과: '정상',
+    isSample: true
+  },
+  {
+    자산분류: '전산장비',
+    자산코드: 'WEL-COM-2022-014',
+    자산명: '행정업무용 고성능 복합기 (컬러 레이저)',
+    취득일자: '2022-07-20',
+    취득수량: 1,
+    현재수량: 1,
+    자산금액: 3200000,
+    감가상각충당금: 1920000,
+    잔존가액: 1280000,
+    자산상태: '사용중(정상)',
+    자산위치: '2층 통합사무실',
+    운영부서: '총무행정팀',
+    용도: '기관 공문서 및 사업보고서 출력용',
+    최근재물조사일: '2026-03-10',
+    최근재물조사결과: '정상',
+    isSample: true
+  },
+  {
+    자산분류: '프로그램비품',
+    자산코드: 'WEL-PRG-2024-008',
+    자산명: '4K 초단초점 빔프로젝터 & 전동 스크린',
+    취득일자: '2024-01-10',
+    취득수량: 1,
+    현재수량: 1,
+    자산금액: 2450000,
+    감가상각충당금: 490000,
+    잔존가액: 1960000,
+    자산상태: '사용중(정상)',
+    자산위치: '3층 다목적 프로그램실 1',
+    운영부서: '지역조직화팀',
+    용도: '주민역량강화 교육 및 영화상영 프로그램',
+    최근재물조사일: '2026-03-11',
+    최근재물조사결과: '정상',
+    isSample: true
+  },
+  {
+    자산분류: '의료/재활기기',
+    자산코드: 'WEL-MED-2021-003',
+    자산명: '간섭파 물리치료기 (ICT 4채널)',
+    취득일자: '2021-09-01',
+    취득수량: 1,
+    현재수량: 1,
+    자산금액: 4800000,
+    감가상각충당금: 3600000,
+    잔존가액: 1200000,
+    자산상태: '수리필요',
+    자산위치: '3층 물리치료실',
+    운영부서: '서비스제공팀',
+    용도: '이용자 관절 및 통증 완화 재활치료',
+    최근재물조사일: '2026-03-12',
+    최근재물조사결과: '수리필요',
+    isSample: true
+  },
+  {
+    자산분류: '주방/조리기기',
+    자산코드: 'WEL-KIT-2020-002',
+    자산명: '경로식당 대형 자외선 식기소독장',
+    취득일자: '2020-05-18',
+    취득수량: 2,
+    현재수량: 2,
+    자산금액: 2800000,
+    감가상각충당금: 2520000,
+    잔존가액: 280000,
+    자산상태: '사용중(정상)',
+    자산위치: '지하 1층 경로식당',
+    운영부서: '재가복지팀',
+    용도: '저소득 어르신 급식용 식기 위생 소독',
+    최근재물조사일: '2026-03-10',
+    최근재물조사결과: '정상',
+    isSample: true
+  },
+  {
+    자산분류: '사무용가구',
+    자산코드: 'WEL-FUR-2023-019',
+    자산명: '회의용 대형 모듈형 테이블 (10인용)',
+    취득일자: '2023-11-05',
+    취득수량: 1,
+    현재수량: 1,
+    자산금액: 1200000,
+    감가상각충당금: 240000,
+    잔존가액: 960000,
+    자산상태: '사용중(정상)',
+    자산위치: '2층 소회의실',
+    운영부서: '사례관리팀',
+    용도: '민관협력 통합사례회의 및 상담용',
+    최근재물조사일: '2026-03-10',
+    최근재물조사결과: '위치불일치',
+    isSample: true
+  },
+  {
+    자산분류: '차량/운송기구',
+    자산코드: 'WEL-CAR-2019-001',
+    자산명: '이동목욕차량 휠체어 전동 유압리프트',
+    취득일자: '2019-04-20',
+    취득수량: 1,
+    현재수량: 1,
+    자산금액: 5500000,
+    감가상각충당금: 5200000,
+    잔존가액: 300000,
+    자산상태: '사용중(정상)',
+    자산위치: '지상 주차장 (복지차량 1호)',
+    운영부서: '재가복지팀',
+    용도: '중증 장애인 및 거동불편 노인 방문목욕',
+    최근재물조사일: null,
+    최근재물조사결과: '미조사',
+    isSample: true
+  },
+  {
+    자산분류: '일반비품',
+    자산코드: 'WEL-GEN-2022-005',
+    자산명: '헤파필터 대용량 공기청정기',
+    취득일자: '2022-03-02',
+    취득수량: 4,
+    현재수량: 4,
+    자산금액: 1600000,
+    감가상각충당금: 960000,
+    잔존가액: 640000,
+    자산상태: '사용중(정상)',
+    자산위치: '1층 열린주민카페',
+    운영부서: '지역조직화팀',
+    용도: '주민 개방공간 실내 공기질 정화',
+    최근재물조사일: null,
+    최근재물조사결과: '미조사',
+    isSample: true
+  },
+  {
+    자산분류: '프로그램비품',
+    자산코드: 'WEL-PRG-2018-002',
+    자산명: '구형 앰프 및 유선 마이크 세트',
+    취득일자: '2018-02-14',
+    취득수량: 1,
+    현재수량: 1,
+    자산금액: 950000,
+    감가상각충당금: 950000,
+    잔존가액: 0,
+    자산상태: '폐기',
+    자산위치: '지하 1층 창고',
+    운영부서: '총무행정팀',
+    용도: '행사용 (내구연한 만료 및 부품수급불가)',
+    최근재물조사일: '2025-11-20',
+    최근재물조사결과: '정상',
+    isSample: true
+  }
+];
+
+const DEFAULT_AUDIT_SESSIONS = [
+  {
+    id: 'session-2026-1',
+    name: '2026년 상반기 정기 재물조사',
+    startDate: '2026-03-01',
+    endDate: '2026-03-31',
+    targetDepartment: '전체',
+    targetCategory: '전체',
+    status: 'active',
+    notes: '사회복지시설 재무회계규칙 제42조에 따른 상반기 정기 자산 실사',
+    createdAt: '2026-03-01T00:00:00.000Z'
+  }
+];
+
+const DEFAULT_AUDIT_RECORDS = [
+  {
+    id: 'rec-1',
+    assetCode: 'WEL-MED-2023-001',
+    sessionId: 'session-2026-1',
+    sessionName: '2026년 상반기 정기 재물조사',
+    auditDate: '2026-03-10',
+    auditTimestamp: '2026-03-10T09:30:00.000Z',
+    result: '정상',
+    registeredLocation: '1층 주간보호실',
+    actualLocation: '1층 주간보호실',
+    memo: '5대 모두 정상 점검 완료. 타이어 마모 상태 양호.',
+    isCompleted: true
+  },
+  {
+    id: 'rec-2',
+    assetCode: 'WEL-FUR-2023-019',
+    sessionId: 'session-2026-1',
+    sessionName: '2026년 상반기 정기 재물조사',
+    auditDate: '2026-03-10',
+    auditTimestamp: '2026-03-10T14:15:00.000Z',
+    result: '위치불일치',
+    registeredLocation: '2층 소회의실',
+    actualLocation: '3층 다목적 프로그램실 2',
+    memo: '프로그램 긴급 진행을 위해 3층으로 임시 이동되어 있었음.',
+    isCompleted: true
+  },
+  {
+    id: 'rec-3',
+    assetCode: 'WEL-MED-2021-003',
+    sessionId: 'session-2026-1',
+    sessionName: '2026년 상반기 정기 재물조사',
+    auditDate: '2026-03-12',
+    auditTimestamp: '2026-03-12T11:00:00.000Z',
+    result: '수리필요',
+    registeredLocation: '3층 물리치료실',
+    actualLocation: '3층 물리치료실',
+    memo: '2번 출력단자 접촉 불량 발생. 제조사 AS 접수 필요.',
+    isCompleted: true
+  }
+];
+
 // Password hashing helpers using native crypto
 function hashPassword(password: string, salt?: string): { salt: string; hash: string } {
   const chosenSalt = salt || crypto.randomBytes(16).toString('hex');
@@ -259,7 +515,7 @@ function verifyPassword(password: string, salt: string, hash: string): boolean {
 // Generate Initial Default Store
 function buildInitialStore(): DatabaseStore {
   const now = new Date().toISOString();
-  const defaultAdminPassword = process.env.ADMIN_INITIAL_PASSWORD!;
+  const defaultAdminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'admin1234!';
   const { salt, hash } = hashPassword(defaultAdminPassword);
 
   let categoryItems: ManagedCategoryItem[] = [];
@@ -294,7 +550,7 @@ function buildInitialStore(): DatabaseStore {
       username: 'admin',
       passwordSalt: salt,
       passwordHash: hash,
-      name: '기관 최고관리자',
+      name: '사회복지관 최고관리자',
       updatedAt: now
     },
     sessions: {},
@@ -467,7 +723,7 @@ const syncLogs: SyncLogEntry[] = [
     type: '시스템가동',
     device: 'Central Server',
     status: 'success',
-    detail: '기관 중앙 영구 데이터베이스 엔진 정상 가동'
+    detail: '반포종합사회복지관 중앙 영구 데이터베이스 엔진 정상 가동'
   }
 ];
 
@@ -1447,10 +1703,12 @@ api.put('/admin/categories/reorder', requireAdmin, (req: Request, res: Response)
   });
 });
 
-function appendChangeHistory(req: Request, record: any, asset: any, type: string, changes: any[]) {
+function appendChangeHistory(req: Request, record: any, asset: any, type: string, changes: any[], historyId?: string) {
   db.assetHistories ||= [];
+  const id = historyId || `change-${req.header('X-Mutation-Id') || crypto.randomUUID()}`;
+  if (db.assetHistories.some(h => h.id === id)) return;
   db.assetHistories.unshift({
-    id: `change-${req.header('X-Mutation-Id') || crypto.randomUUID()}`,
+    id,
     assetCode: record.assetCode, assetName: asset?.자산명 || record.assetName || '', category: asset?.자산분류 || '',
     changeType: type, changes, reason: record.reason || record.memo || type,
     editor: record.inspector || '사용자', editedAt: new Date().toISOString(), editedDate: koreaDate()
@@ -1607,7 +1865,17 @@ api.post('/assets/delete-batch', (req: Request, res: Response) => {
 
 // Remove sample assets endpoint
 api.post('/assets/clear-sample', (_req: Request, res: Response) => {
-  const SAMPLE_CODES = new Set(['DEMO-001']);
+  const SAMPLE_CODES = new Set([
+    'WEL-MED-2023-001',
+    'WEL-COM-2022-014',
+    'WEL-PRG-2024-008',
+    'WEL-MED-2021-003',
+    'WEL-KIT-2020-002',
+    'WEL-FUR-2023-019',
+    'WEL-CAR-2019-001',
+    'WEL-GEN-2022-005',
+    'WEL-PRG-2018-002'
+  ]);
   const initialCount = db.assets.length;
   db.assets = db.assets.filter((a) => !a.isSample && !SAMPLE_CODES.has(a.자산코드));
   const removedCount = initialCount - db.assets.length;
@@ -1620,7 +1888,7 @@ api.post('/assets/clear-sample', (_req: Request, res: Response) => {
 // Clear all assets endpoint (Complete reset of asset list with safety backup)
 api.post('/assets/clear-all', (_req: Request, res: Response) => {
   const initialCount = db.assets ? db.assets.length : 0;
-
+  
   // Safe snapshot backup before clearing
   try {
     const backupFile = path.join(DATA_DIR, 'backups', `assets_backup_clear_all_${Date.now()}.json`);
@@ -1845,7 +2113,22 @@ api.post('/audit-records', async (req: Request, res: Response) => {
 });
 
 // Dedicated Google Sheets Integration Endpoints
-api.get('/storage/revision', (_req, res) => res.json({ success: true, revision: sheetStore?.revision ?? null, dataEpoch: db.dataEpoch || 'legacy', backend: SHEETS_PRIMARY ? 'google-sheets' : 'local' }));
+api.get('/storage/revision', async (_req, res) => {
+  // Poll the sheet store so edits made directly in Google Sheets (which bump the
+  // revision through Apps Script) are noticed even when this server instance's
+  // cached revision has not changed. readState is a cheap CAS check when clean.
+  if (sheetStore) {
+    try {
+      await sheetStore.read(0);
+    } catch (err: any) {
+      return res.status(503).json({
+        success: false,
+        message: err?.message || '구글 시트 저장소의 최신 버전을 확인하지 못했습니다.'
+      });
+    }
+  }
+  return res.json({ success: true, revision: sheetStore?.revision ?? null, dataEpoch: db.dataEpoch || 'legacy', backend: SHEETS_PRIMARY ? 'google-sheets' : 'local' });
+});
 api.get('/google-sheets/config', (_req: Request, res: Response) => {
   return res.json({
     success: true,
@@ -1901,7 +2184,7 @@ api.post('/google-sheets/test-connection', async (_req: Request, res: Response) 
   const today = koreaDate();
   const testPayload = {
     회차명: '구글시트 연동 테스트',
-    자산코드: 'ASSET-TEST-PING',
+    자산코드: 'WEL-TEST-PING',
     비품명: '연동 테스트 비품',
     조사일자: today,
     조사결과: '정상',
@@ -1948,24 +2231,237 @@ api.post('/google-sheets/sync-all', requireAdmin, async (_req: Request, res: Res
   });
 });
 
-api.post('/audit-records/batch', (req: Request, res: Response) => {
-  if (SHEETS_PRIMARY) return res.status(400).json({ success: false, message: '조사 기록은 재물조사 완료/정정 기능으로 저장하세요.' });
-  const { records } = req.body;
-  if (!Array.isArray(records)) {
+api.post('/audit-records/batch', async (req: Request, res: Response) => {
+  const body = req.body || {};
+  const rawRecords = body.records;
+  const assetFieldLabels: Record<string, string> = {
+    운영부서: '운영부서',
+    관리부서: '관리부서',
+    운영담당자정: '운영담당자(정)',
+    운영담당자부: '운영담당자(부)'
+  };
+  const assetFieldUpdates: Array<[string, string]> = [];
+  if (body.assetFields !== undefined) {
+    if (!body.assetFields || typeof body.assetFields !== 'object' || Array.isArray(body.assetFields)) {
+      return res.status(400).json({ success: false, message: '운영 정보 수정 형식이 올바르지 않습니다.' });
+    }
+    for (const [field, rawValue] of Object.entries(body.assetFields)) {
+      if (!Object.prototype.hasOwnProperty.call(assetFieldLabels, field)) {
+        return res.status(400).json({ success: false, message: `일괄 수정할 수 없는 운영 정보 항목입니다: ${field}` });
+      }
+      if (typeof rawValue !== 'string') {
+        return res.status(400).json({ success: false, message: `${assetFieldLabels[field]} 값은 문자열이어야 합니다.` });
+      }
+      const value = rawValue.trim();
+      if (!value) {
+        return res.status(400).json({ success: false, message: `${assetFieldLabels[field]} 값을 입력해 주세요.` });
+      }
+      if (value.length > 100) {
+        return res.status(400).json({ success: false, message: `${assetFieldLabels[field]} 값은 100자 이하로 입력해 주세요.` });
+      }
+      assetFieldUpdates.push([field, value]);
+    }
+  }
+  const hasAssetInfo = assetFieldUpdates.length > 0;
+
+  if (rawRecords !== undefined && !Array.isArray(rawRecords)) {
     return res.status(400).json({ success: false, message: '올바른 실사 기록 목록 형식이 아닙니다.' });
   }
-  if (records.some(r => (db.deletedAuditSessionIds || []).includes(r?.sessionId))) return res.status(409).json({ success: false, message: '삭제된 회차의 조사 기록은 저장할 수 없습니다.' });
-  const recordMap = new Map<string, any>();
-  db.auditRecords.forEach((r) => recordMap.set(r.id, r));
-  records.forEach((r) => {
-    if (r && r.id) {
-      recordMap.set(r.id, r);
+  const records: any[] = Array.isArray(rawRecords) ? rawRecords : [];
+  if (!hasAssetInfo && records.length === 0) {
+    return res.status(400).json({ success: false, message: '올바른 실사 기록 목록 형식이 아닙니다.' });
+  }
+  if (records.length > 2000) {
+    return res.status(400).json({ success: false, message: '한 번에 2,000건까지만 일괄 저장할 수 있습니다.' });
+  }
+  if (records.some(r => (db.deletedAuditSessionIds || []).includes(r?.sessionId))) {
+    return res.status(409).json({ success: false, message: '삭제된 회차의 조사 기록은 저장할 수 없습니다.' });
+  }
+
+  // Validate the whole batch before mutating so one invalid row cannot partially apply.
+  const assetByCode = new Map(db.assets.map(a => [a.자산코드, a]));
+  const sessionById = new Map(db.auditSessions.map(s => [s.id, s]));
+
+  let targetAssetCodes: string[] = [];
+  if (hasAssetInfo) {
+    const rawTargets = body.targetAssetCodes;
+    if (rawTargets !== undefined && !Array.isArray(rawTargets)) {
+      return res.status(400).json({ success: false, message: '운영 정보를 변경할 비품 목록 형식이 올바르지 않습니다.' });
     }
-  });
-  db.auditRecords = Array.from(recordMap.values());
+    const providedTargets = Array.isArray(rawTargets) && rawTargets.length > 0
+      ? rawTargets
+      : records.map(r => r?.assetCode);
+    if (providedTargets.some(code => typeof code !== 'string' || !code.trim())) {
+      return res.status(400).json({ success: false, message: '운영 정보를 변경할 비품 자산코드가 필요합니다.' });
+    }
+    targetAssetCodes = providedTargets.map(code => String(code).trim());
+    if (targetAssetCodes.length === 0) {
+      return res.status(400).json({ success: false, message: '운영 정보를 변경할 비품을 선택해 주세요.' });
+    }
+    if (targetAssetCodes.length > 2000) {
+      return res.status(400).json({ success: false, message: '운영 정보는 한 번에 2,000건까지만 일괄 변경할 수 있습니다.' });
+    }
+    const seenTargets = new Set<string>();
+    for (const code of targetAssetCodes) {
+      if (seenTargets.has(code)) {
+        return res.status(409).json({ success: false, message: `운영 정보를 변경할 비품 자산코드가 중복되었습니다: ${code}` });
+      }
+      seenTargets.add(code);
+      if (!assetByCode.has(code)) {
+        return res.status(404).json({ success: false, message: `서버에 등록되지 않은 비품입니다: ${code}` });
+      }
+    }
+  }
+
+  const batchIds = new Set<string>();
+  const validated: any[] = [];
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i];
+    const label = `(${i + 1}번째 기록)`;
+    if (!record || !record.id || !record.assetCode) {
+      return res.status(400).json({ success: false, message: `${label} 실사 기록 ID와 자산코드가 필요합니다.` });
+    }
+    if (!assetByCode.has(record.assetCode)) {
+      return res.status(404).json({ success: false, message: `${label} 서버에 등록되지 않은 비품입니다: ${record.assetCode}` });
+    }
+    const round = sessionById.get(record.sessionId);
+    if (!round) {
+      return res.status(400).json({ success: false, message: `${label} 유효한 조사 회차를 선택하세요.` });
+    }
+    if (!record.auditDate || !record.result) {
+      return res.status(400).json({ success: false, message: `${label} 조사일과 결과가 필요합니다.` });
+    }
+    if (batchIds.has(record.id)) {
+      return res.status(409).json({ success: false, message: `${label} 같은 조사 기록 ID가 목록에 중복되었습니다: ${record.id}` });
+    }
+    batchIds.add(record.id);
+    const prior = db.auditRecords.find(r => r.id === record.id) || null;
+    if (prior && (prior.sessionId !== record.sessionId || prior.assetCode !== record.assetCode)) {
+      return res.status(409).json({ success: false, message: '기존 조사 기록의 회차나 비품을 바꿀 수 없습니다.' });
+    }
+    validated.push({ record: { ...record, sessionName: round.name }, prior });
+  }
+
+  const touchedAssetCodes = new Set<string>();
+  const auditFields: Record<string, string> = { result: '조사 판정', actualLocation: '실제 위치', memo: '조사 메모', auditDate: '조사일', isCompleted: '완료 여부', sessionId: '조사 회차' };
+  const requestMutationId = req.header('X-Mutation-Id') || crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  const editor = typeof body.editor === 'string' && body.editor.trim() ? body.editor.trim().slice(0, 80) : '사용자';
+  const originalAssets = new Map(targetAssetCodes.map(code => [code, { ...(assetByCode.get(code) as any) }]));
+  let created = 0;
+  let updated = 0;
+
+  for (const { record, prior } of validated) {
+    const idx = db.auditRecords.findIndex(r => r.id === record.id);
+    if (idx >= 0) {
+      db.auditRecords[idx] = record;
+      updated++;
+    } else {
+      db.auditRecords.push(record);
+      created++;
+    }
+    touchedAssetCodes.add(record.assetCode);
+
+    const changes = Object.entries(auditFields)
+      .filter(([key]) => JSON.stringify(prior?.[key]) !== JSON.stringify(record[key]))
+      .map(([key, label]) => ({ fieldName: key, fieldLabel: label, beforeValue: prior?.[key] ?? '', afterValue: record[key] ?? '' }));
+    const historyId = `change-${req.header('X-Mutation-Id') || crypto.randomUUID()}-${record.id}`;
+    if (changes.length > 0) appendChangeHistory(req, record, assetByCode.get(record.assetCode), '재물조사', changes, historyId);
+  }
+
+  // Recompute the shared asset summary from each asset's global latest audit record,
+  // matching the single-audit endpoint behavior.
+  for (const code of touchedAssetCodes) {
+    const assetIdx = db.assets.findIndex(a => a.자산코드 === code);
+    if (assetIdx < 0) continue;
+    const latest = db.auditRecords.filter(r => r.assetCode === code)
+      .sort((a, b) => (b.auditDate + (b.auditTimestamp || '')).localeCompare(a.auditDate + (a.auditTimestamp || '')))[0];
+    if (!latest) continue;
+    const next: any = {
+      ...db.assets[assetIdx],
+      최근재물조사일: latest.auditDate,
+      최근재물조사결과: latest.result,
+      updatedAt: new Date().toISOString()
+    };
+    if (latest.actualLocation) {
+      next.자산위치 = latest.actualLocation;
+      next.위치 = latest.actualLocation;
+    }
+    db.assets[assetIdx] = preserveAuditSummary(next);
+  }
+
+  // Apply checked operating info fields only; unchecked fields keep each asset's existing value.
+  let assetUpdated = 0;
+  let moveCreated = 0;
+  if (hasAssetInfo) {
+    for (const code of targetAssetCodes) {
+      const assetIdx = db.assets.findIndex(a => a.자산코드 === code);
+      if (assetIdx < 0) continue;
+      const current = db.assets[assetIdx];
+      const changes: any[] = [];
+      const patch: Record<string, string> = {};
+      for (const [field, newValue] of assetFieldUpdates) {
+        const beforeValue = current[field] ?? '';
+        if (String(beforeValue) !== newValue) {
+          changes.push({ fieldName: field, fieldLabel: assetFieldLabels[field], beforeValue, afterValue: newValue });
+          patch[field] = newValue;
+        }
+      }
+      if (changes.length === 0) continue;
+      const nextAsset = preserveAuditSummary({ ...current, ...patch, updatedAt: nowIso });
+      db.assets[assetIdx] = nextAsset;
+      touchedAssetCodes.add(code);
+      assetUpdated++;
+      appendChangeHistory(req, {
+        assetCode: code,
+        assetName: nextAsset.자산명,
+        reason: '비품 정보 일괄 수정',
+        inspector: editor
+      }, nextAsset, '수정', changes, `asset-bulk-${requestMutationId}-${code}`);
+
+      const before = originalAssets.get(code);
+      if (before && String(before.운영부서 || '') !== String(nextAsset.운영부서 || '')) {
+        db.moveRecords ||= [];
+        const moveId = `edit-move-${requestMutationId}-${code}`;
+        if (!db.moveRecords.some(m => m.id === moveId)) {
+          db.moveRecords.push({
+            id: moveId,
+            assetCode: code,
+            moveDate: koreaDate(),
+            fromLocation: before.자산위치 || '',
+            toLocation: nextAsset.자산위치 || '',
+            fromDepartment: before.운영부서 || '',
+            toDepartment: nextAsset.운영부서 || '',
+            reason: '비품 정보 일괄 수정',
+            remarks: '',
+            createdAt: nowIso
+          });
+          moveCreated++;
+        }
+      }
+    }
+  }
+
   saveDatabase();
+  broadcastEvent('history:updated', { histories: db.assetHistories });
   broadcastEvent('audits:updated', { auditSessions: db.auditSessions, auditRecords: db.auditRecords });
-  return res.json({ success: true, count: records.length });
+  if (touchedAssetCodes.size > 0) broadcastEvent('assets:updated', { assets: db.assets });
+  if (moveCreated > 0) broadcastEvent('moves:updated', { records: db.moveRecords });
+  const logParts: string[] = [];
+  if (validated.length > 0) logParts.push(`재물조사 ${validated.length}건`);
+  if (hasAssetInfo) logParts.push(`운영 정보 ${targetAssetCodes.length}건 중 ${assetUpdated}건 변경`);
+  addSyncLog('재물조사', req.ip || 'Client', 'success', `선택 비품 일괄 저장 완료 (${logParts.join(', ')})`);
+
+  return res.json({
+    success: true,
+    count: validated.length,
+    created,
+    updated,
+    assetUpdated: hasAssetInfo ? assetUpdated : 0,
+    assetTargetCount: hasAssetInfo ? targetAssetCodes.length : 0,
+    moveCreated,
+    records: validated.map(v => v.record)
+  });
 });
 
 // Alias for rounds (회차관리) compatible with /api/rounds
@@ -2599,7 +3095,7 @@ api.get('/db/export-all', (_req: Request, res: Response) => {
     XLSX.utils.book_append_sheet(wb, wsHistories, '변경수정이력');
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    const fileName = `기관_전체데이터베이스_${koreaDate()}.xlsx`;
+    const fileName = `반포종합사회복지관_전체데이터베이스_${koreaDate()}.xlsx`;
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
@@ -2638,7 +3134,7 @@ async function startServer() {
   }
 
   app.listen(PORT, process.env.HOST || (process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1'), () => {
-    console.log(`[기관 비품·재물조사 관리 시스템] 서버 실행 중: http://localhost:${PORT}`);
+    console.log(`[사회복지관 비품·재물조사 관리 시스템] 서버 실행 중: http://localhost:${PORT}`);
   });
 }
 

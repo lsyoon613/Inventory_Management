@@ -1,4 +1,5 @@
-import { assetsForSession, recordsForSession } from '../shared/auditScope';
+import { assetsForSession, recordsForSession, latestAuditRecords } from '../shared/auditScope';
+import { acquisitionYearOf, NO_ACQUISITION_DATE } from '../shared/acquisitionYear';
 import { removeRoundAssets, fetchInventoryState } from './services/api';
 import { refreshStorageIdentity } from './services/api';
 import { koreaDate } from '../shared/koreaDate';
@@ -111,6 +112,7 @@ import {
   saveAssetHistoriesToStorage,
   loadAssetHistoriesFromStorage
 } from './utils/localStorageManager';
+import { downloadStandaloneHtml } from './utils/standaloneHtmlGenerator';
 import {
   fetchCategories,
   checkAdminAuth,
@@ -123,6 +125,7 @@ import {
   clearSampleAssetsFromServer,
   clearAllAssetsFromServer,
   syncAuditRecordToServer,
+  syncAuditRecordsToServer,
   syncAuditSessionToServer,
   deleteAuditSessionFromServer,
   syncMoveRecordToServer,
@@ -147,6 +150,8 @@ import { AssetFormModal } from './components/AssetFormModal';
 import { MoveModal } from './components/MoveModal';
 import { DisposalModal } from './components/DisposalModal';
 import { AuditDirectModal } from './components/AuditDirectModal';
+import { BulkAuditModal, type BulkAuditPayload } from './components/BulkAuditModal';
+import { AcquisitionYearFilter } from './components/AcquisitionYearFilter';
 import { AuditSessionManager } from './components/AuditSessionManager';
 import { ExcelUploadModal } from './components/ExcelUploadModal';
 import { LocationMapView } from './components/LocationMapView';
@@ -166,11 +171,11 @@ export default function App() {
   // Database States (Hydrated immediately from browser localStorage for instant rendering)
   const [masterAssets, setAssets] = useState<Asset[]>(() => loadAssetsFromStorage() || []);
   const [sessions, setSessions] = useState<AuditSession[]>(() => loadSessionsFromStorage() || []);
-  const [selectedSessionId, setSelectedSessionId] = useState(() => localStorage.getItem('INVENTORY_TEMPLATE_SELECTED_ROUND_V1') || '');
+  const [selectedSessionId, setSelectedSessionId] = useState(() => localStorage.getItem('BANPO_SELECTED_ROUND_V1') || '');
   const activeSession = sessions.find(s => s.id === selectedSessionId) || null;
   const setActiveSession = (session: AuditSession | null) => {
     const id = session?.id || '';
-    localStorage.setItem('INVENTORY_TEMPLATE_SELECTED_ROUND_V1', id);
+    localStorage.setItem('BANPO_SELECTED_ROUND_V1', id);
     setSelectedSessionId(id);
     void refreshData();
   };
@@ -202,6 +207,7 @@ export default function App() {
   const [selectedDepartment, setSelectedDepartment] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedAuditResult, setSelectedAuditResult] = useState('');
+  const [selectedAcquisitionYears, setSelectedAcquisitionYears] = useState<string[]>([]);
   const [sortOption, setSortOption] = useState<
     'code_asc' | 'name_asc' | 'audit_none_first' | 'audit_oldest' | 'audit_newest' | 'amount_desc'
   >('code_asc');
@@ -230,6 +236,7 @@ export default function App() {
 
   const [isAuditDirectOpen, setIsAuditDirectOpen] = useState(false);
   const [auditDirectAsset, setAuditDirectAsset] = useState<Asset | null>(null);
+  const [isBulkAuditOpen, setIsBulkAuditOpen] = useState(false);
 
   const [isSessionManagerOpen, setIsSessionManagerOpen] = useState(false);
   const [isExcelUploadOpen, setIsExcelUploadOpen] = useState(false);
@@ -293,6 +300,7 @@ export default function App() {
   useEffect(() => {
     setSelectedCodes(new Set());
     setSearchQuery(''); setSelectedAuditResult('');
+    setSelectedAcquisitionYears([]); setIsBulkAuditOpen(false);
     setIsDetailOpen(false); setIsFormOpen(false); setIsMoveOpen(false); setIsDisposalOpen(false);
     setIsAuditDirectOpen(false); setIsScannerOpen(false); setIsExcelUploadOpen(false);
     setIsAnnualReportOpen(false); setIsFixedAssetExportOpen(false); setIsQrPrintOpen(false);
@@ -443,7 +451,7 @@ export default function App() {
   // SSE covers this instance; revision polling also sees writes on another Cloud Run instance.
   useEffect(() => {
     const resetInAnotherTab = (event: StorageEvent) => {
-      if (event.key === 'INVENTORY_TEMPLATE_DATA_EPOCH_V1' && event.oldValue !== event.newValue) window.location.reload();
+      if (event.key === 'BANPO_DATA_EPOCH_V1' && event.oldValue !== event.newValue) window.location.reload();
     };
     window.addEventListener('storage', resetInAnotherTab);
     return () => window.removeEventListener('storage', resetInAnotherTab);
@@ -666,6 +674,31 @@ export default function App() {
     return ['미조사', '조사완료', '정상', '위치불일치', '수리필요', '확인 필요', '미확인', '소재 불명'];
   }, [managedCategories]);
 
+  // 취득일자 연도 옵션: 구글 시트에서 동기화된 자산 데이터(assets)에서 매번 동적으로 계산합니다.
+  const acquisitionYearOptions = useMemo(() => {
+    const counts: Record<string, number> = {};
+    let missingCount = 0;
+    assets.forEach((asset) => {
+      const year = acquisitionYearOf(asset.취득일자);
+      if (year) counts[year] = (counts[year] || 0) + 1;
+      else missingCount++;
+    });
+    const years = Object.keys(counts).sort((a, b) => b.localeCompare(a));
+    return { years, counts, missingCount };
+  }, [assets]);
+
+  // 시트에서 연도가 사라지면(삭제·수정) 선택된 연도에서도 자동 제거
+  useEffect(() => {
+    setSelectedAcquisitionYears((prev) => {
+      const next = prev.filter((key) =>
+        key === NO_ACQUISITION_DATE
+          ? acquisitionYearOptions.missingCount > 0
+          : acquisitionYearOptions.years.includes(key)
+      );
+      return next.length === prev.length ? prev : next;
+    });
+  }, [acquisitionYearOptions]);
+
   // Filtered & Sorted Asset List
   const filteredAssets = useMemo(() => {
     return assets
@@ -724,6 +757,12 @@ export default function App() {
           }
         }
 
+        // Acquisition year filter (multi-select, OR across selected years)
+        if (selectedAcquisitionYears.length > 0) {
+          const yearKey = acquisitionYearOf(a.취득일자) || NO_ACQUISITION_DATE;
+          if (!selectedAcquisitionYears.includes(yearKey)) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -757,6 +796,7 @@ export default function App() {
     selectedDepartment,
     selectedStatus,
     selectedAuditResult,
+    selectedAcquisitionYears,
     sortOption
   ]);
 
@@ -794,6 +834,7 @@ export default function App() {
     setSelectedDepartment('');
     setSelectedStatus('');
     setSelectedAuditResult('');
+    setSelectedAcquisitionYears([]);
     setSortOption('code_asc');
   };
 
@@ -921,6 +962,116 @@ export default function App() {
       console.error('재물조사 저장 오류:', saveErr);
       throw saveErr;
     }
+  };
+
+  // Bulk edit for selected assets: audit records and/or operating info (department/managers).
+  const handleBulkApplyAudit = async (payload: BulkAuditPayload) => {
+    const session = activeSession;
+    const targets = assets.filter((a) => selectedCodes.has(a.자산코드));
+    if (targets.length === 0) throw new Error('일괄 수정할 비품을 선택해 주세요.');
+
+    const assetFields = payload.assetFields && Object.keys(payload.assetFields).length > 0 ? payload.assetFields : undefined;
+    const hasAuditFields =
+      payload.result !== undefined ||
+      payload.actualLocation !== undefined ||
+      payload.memo !== undefined ||
+      payload.auditDate !== undefined ||
+      payload.isCompleted !== undefined;
+    if (!session && hasAuditFields) throw new Error('재물조사 회차 관리에서 회차를 먼저 만들어 주세요.');
+    if (!assetFields && !hasAuditFields) throw new Error('일괄 적용할 항목을 하나 이상 선택해 주세요.');
+
+    const inspector = adminUser?.name || '재물조사원';
+    const editor = adminUser?.name || '사용자';
+    const now = new Date().toISOString();
+    const today = koreaDate();
+    const stamp = Date.now();
+    const targetCodes = targets.map((a) => a.자산코드);
+    let records: AuditRecord[] = [];
+
+    if (hasAuditFields && session) {
+      const latestByAsset = new Map(
+        latestAuditRecords(roundRecords.filter((r) => r.sessionId === session.id)).map((r) => [r.assetCode, r])
+      );
+
+      records = targets.map((asset, index) => {
+        const existing = latestByAsset.get(asset.자산코드);
+        const fallbackResult: AuditResultType =
+          existing?.result ||
+          (asset.최근재물조사결과 && asset.최근재물조사결과 !== '미조사' ? asset.최근재물조사결과 : '정상');
+        const result = payload.result ?? fallbackResult;
+        const auditDate = payload.auditDate || existing?.auditDate || today;
+        const actualLocation = payload.actualLocation ?? existing?.actualLocation ?? asset.자산위치 ?? '';
+        const memo = payload.memo ?? existing?.memo ?? '';
+        const isCompleted = payload.isCompleted ?? existing?.isCompleted ?? true;
+
+        if (existing) {
+          const editHistory = [...(existing.editHistory || [])];
+          if (payload.result !== undefined && payload.result !== existing.result) {
+            editHistory.push({
+              editedAt: now,
+              previousResult: existing.result,
+              reason: '일괄 재물조사 수정'
+            });
+          }
+          return {
+            ...existing,
+            assetName: asset.자산명 || existing.assetName || '',
+            sessionName: session.name,
+            auditDate,
+            result,
+            registeredLocation: existing.registeredLocation || asset.자산위치 || '',
+            actualLocation: actualLocation || asset.자산위치 || '',
+            memo,
+            isCompleted,
+            inspector,
+            ...(editHistory.length ? { editHistory } : {})
+          };
+        }
+
+        return {
+          id: `audit-${stamp}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+          assetCode: asset.자산코드,
+          assetName: asset.자산명,
+          sessionId: session.id,
+          sessionName: session.name,
+          auditDate,
+          auditTimestamp: now,
+          result,
+          registeredLocation: asset.자산위치 || '',
+          actualLocation: actualLocation || asset.자산위치 || '',
+          memo,
+          isCompleted,
+          inspector
+        };
+      });
+    }
+
+    const CHUNK_SIZE = 2000;
+    if (records.length > 0) {
+      for (let i = 0; i < records.length; i += CHUNK_SIZE) {
+        await syncAuditRecordsToServer(
+          records.slice(i, i + CHUNK_SIZE),
+          assetFields
+            ? { assetFields, targetAssetCodes: targetCodes.slice(i, i + CHUNK_SIZE), editor }
+            : undefined
+        );
+      }
+    } else if (assetFields) {
+      for (let i = 0; i < targetCodes.length; i += CHUNK_SIZE) {
+        await syncAuditRecordsToServer([], {
+          assetFields,
+          targetAssetCodes: targetCodes.slice(i, i + CHUNK_SIZE),
+          editor
+        });
+      }
+    }
+
+    if (records.length > 0) await cacheAuditRecords(records).catch(() => {});
+    const changedParts: string[] = [];
+    if (records.length > 0) changedParts.push('재물조사 정보');
+    if (assetFields) changedParts.push('운영 정보');
+    showToast(`선택한 ${targets.length}건의 ${changedParts.join(' 및 ')}를 일괄 저장했습니다.`);
+    await refreshData();
   };
 
   // The server commits the asset and its change history together.
@@ -1102,7 +1253,7 @@ export default function App() {
     }
 
     const today = koreaDate();
-    exportToLegacyExcel(listToExport, `기관_${label}_${today}`);
+    exportToLegacyExcel(listToExport, `사회복지관_${label}_${today}`);
     showToast(`${listToExport.length}건의 자산 대장이 엑셀로 다운로드되었습니다.`);
   };
 
@@ -1275,7 +1426,7 @@ export default function App() {
         const reloadedAudits = await getAllAuditRecords();
         setAllAuditRecords(reloadedAudits);
 
-        showToast('기관 표준 샘플 비품 데이터가 생성되었습니다.');
+        showToast('사회복지관 표준 샘플 비품 데이터가 생성되었습니다.');
       } catch (err: any) {
         console.error('Error seeding sample data:', err);
         alert(`샘플 데이터 생성 중 오류: ${err.message}`);
@@ -1322,6 +1473,14 @@ export default function App() {
   };
 
   // Download Standalone Single HTML
+  const handleDownloadStandaloneHtml = async () => {
+    try {
+      await downloadStandaloneHtml();
+      showToast('독립 실행본 다운로드: 입력은 이 기기에만 저장되며 서버와 연동되지 않습니다.');
+    } catch {
+      showToast('HTML 파일 다운로드 중 오류가 발생했습니다.');
+    }
+  };
 
   // Accurately determine if sample assets currently exist in the active list
   const hasSampleData = assets.some(
@@ -1409,6 +1568,7 @@ export default function App() {
           onOpenSessionManager={() => setIsSessionManagerOpen(true)}
           onOpenExcelUpload={() => setIsExcelUploadOpen(true)}
           onDownloadExcel={() => handleOpenDownloadOptionModal('auditResult')}
+          onDownloadStandaloneHtml={handleDownloadStandaloneHtml}
           onToggleSampleData={handleToggleSampleData}
           hasSampleData={hasSampleData}
           onShowUsageGuide={() => setShowUsageGuide(true)}
@@ -1434,7 +1594,7 @@ export default function App() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-base font-bold text-slate-900 leading-tight">
-                  기관 비품·재물조사 관리 시스템
+                  사회복지관 비품·재물조사 관리 시스템
                 </h1>
                 {isSyncConnected && (
                   <span
@@ -1757,7 +1917,14 @@ export default function App() {
                 엑셀 파일 업로드
               </button>
 
-
+              <button
+                onClick={handleDownloadStandaloneHtml}
+                title="인터넷 연결 없이 브라우저에서 단독 실행 가능한 단일 HTML 파일 다운로드"
+                className="px-3 py-2 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5 text-blue-600" />
+                오프라인 단일 HTML 저장
+              </button>
 
               <button
                 onClick={handleToggleSampleData}
@@ -1770,7 +1937,7 @@ export default function App() {
           </div>
 
           {/* Filter Dropdowns Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2 pt-2 border-t border-slate-100 text-xs">
             {/* 1. Category */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">자산분류</label>
@@ -1858,7 +2025,16 @@ export default function App() {
               </select>
             </div>
 
-            {/* 6. Sorting */}
+            {/* 6. Acquisition Date (multi-select years derived from sheet-backed asset data) */}
+            <AcquisitionYearFilter
+              years={acquisitionYearOptions.years}
+              yearCounts={acquisitionYearOptions.counts}
+              missingCount={acquisitionYearOptions.missingCount}
+              selected={selectedAcquisitionYears}
+              onChange={setSelectedAcquisitionYears}
+            />
+
+            {/* 7. Sorting */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                 정렬 순서
@@ -1988,6 +2164,25 @@ export default function App() {
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     선택 삭제 {selectedCodes.size > 0 ? `(${selectedCodes.size}개)` : ''}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsBulkAuditOpen(true)}
+                    disabled={selectedCodes.size === 0}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition ${
+                      selectedCodes.size > 0
+                        ? 'bg-indigo-50 border border-indigo-300 text-indigo-700 hover:bg-indigo-100 shadow-2xs'
+                        : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                    }`}
+                    title={
+                      selectedCodes.size === 0
+                        ? '재물조사·운영 정보를 일괄 수정할 비품을 선택해 주세요'
+                        : `선택한 ${selectedCodes.size}개 비품의 재물조사·운영 정보 일괄 수정`
+                    }
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    일괄수정 {selectedCodes.size > 0 ? `(${selectedCodes.size}개)` : ''}
                   </button>
 
                   {selectedCodes.size > 0 && (
@@ -2293,7 +2488,7 @@ export default function App() {
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-6 mt-12 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© 2026 기관 비품·자산 관리 시스템 · 보건복지부 재무회계규칙 제42조 준수</p>
+          <p>© 2026 사회복지관 비품·자산 관리 시스템 · 보건복지부 재무회계규칙 제42조 준수</p>
           <div className="flex items-center gap-4 text-slate-600">
             <span>표준 13개 컬럼 전산 호환 보증</span>
             <span>·</span>
@@ -2396,6 +2591,18 @@ export default function App() {
         managedAuditStatuses={managedCategories.filter((c) => c.type === 'auditStatus')}
       />
 
+      <BulkAuditModal
+        key={`bulk-${activeSession?.id || 'master'}`}
+        isOpen={isBulkAuditOpen}
+        onClose={() => setIsBulkAuditOpen(false)}
+        assets={assets.filter((a) => selectedCodes.has(a.자산코드))}
+        activeSession={activeSession}
+        managedAuditStatuses={managedCategories.filter((c) => c.type === 'auditStatus' || c.masterCode === 'AUDIT_STAT_CD')}
+        managedDepartments={managedCategories.filter((c) => c.type === 'department' || c.masterCode === 'DEPT_CD')}
+        allAssets={masterAssets}
+        onApply={handleBulkApplyAudit}
+      />
+
       <AuditSessionManager
         isAdmin={isAdminLoggedIn}
         onDeleteSession={async (session, confirmName) => {
@@ -2470,6 +2677,14 @@ export default function App() {
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             고정자산 엑셀 내보내기 ({selectedCodes.size}개)
+          </button>
+          <button
+            onClick={() => setIsBulkAuditOpen(true)}
+            className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl flex items-center gap-1.5 transition font-bold shadow-xs"
+            title="선택한 비품의 재물조사·운영 정보를 한 번에 수정합니다."
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            일괄수정 ({selectedCodes.size}개)
           </button>
           <button
             onClick={handleBulkDelete}

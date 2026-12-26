@@ -37,7 +37,7 @@ test('offline status, HTTP errors, lost response, durable queue, and retry', asy
 
 test('new device reads server history; pending correction overlays and empty cache is authoritative', async () => {
   values.clear(); testNavigator.onLine = true;
-  const record = { id: 'history-1', assetCode: 'TEST-ASSET-002', auditDate: '2026-11-12', auditTimestamp: '2026-11-12T10:00:00Z', result: '정상', memo: 'server memo' } as any;
+  const record = { id: 'history-1', assetCode: '49-02-003-01', auditDate: '2026-11-12', auditTimestamp: '2026-11-12T10:00:00Z', result: '정상', memo: 'server memo' } as any;
   assert.equal((await getAuditRecordsByAsset(record.assetCode)).length, 0);
   globalThis.fetch = (async () => Response.json({ success: true, records: [record] })) as any;
   let history = await loadAuditHistory(record.assetCode);
@@ -105,7 +105,7 @@ test('reset isolates stale offline requests and sends only newly entered data', 
   rememberDataEpoch('new-dataset');
   assert.equal(currentDataEpoch(), 'new-dataset');
   assert.equal(pendingWrites().length, 0);
-  assert.equal(JSON.parse(values.get('INVENTORY_TEMPLATE_PRE_RESET_WRITES_V1')!)[0].body.자산코드, 'OLD');
+  assert.equal(JSON.parse(values.get('BANPO_PRE_RESET_WRITES_V1')!)[0].body.자산코드, 'OLD');
   testNavigator.onLine = true;
   let calls = 0;
   globalThis.fetch = (async (_url: any, options: any) => {
